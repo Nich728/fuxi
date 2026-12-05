@@ -2,8 +2,8 @@
 
 | | |
 |---|---|
-| **Status** | v2.0, for review |
-| **Last updated** | 28 November 2026 |
+| **Status** | v2.1, for review |
+| **Last updated** | 5 December 2026 |
 | **Companion doc** | [`PRD.md`](./PRD.md) |
 
 This document describes *how* Fuxi is built. The PRD describes *what* it does and *why*. Section numbers here are referenced from code comments and ADRs, so keep them stable when editing.
@@ -523,6 +523,14 @@ The day thresholds are `unlock_days` in deck settings. Which types a deck create
 
 **Storing.** `POST /reviews` carries an optional `exercise` object, stored in `review_logs.exercise`: `{kind, sentence_id?, answer, correct, suggested_rating, checker: "app" | "ai" | "self", grade_id?}`. The log stays append-only; the field is informational and never read by `Replay`. It lets M6 report how often suggestions were overridden, per card type.
 
+### 6.8 Starting a deck from an HSK level
+`POST /decks/{id}/hsk` with `{import_id, level}` adds every word of one HSK level (1–6, or 7 for the combined 7–9 band, §5 step 5) to a deck the user already made, as a job like the CSV import (§11), since the 7–9 band has several thousand words. The client creates the deck first (named "HSK 1" and so on, editable), then starts the job and follows it with `GET /jobs/{id}`.
+
+- **Words:** `internal/dictionary` lists the level's words, one entry per simplified word (a word tagged under several readings keeps its most frequent one, ordinary entries before pointer entries), most frequent first. Each becomes a `word` note with origin `hsk`, its fields copied from the dictionary entry (ADR-0009).
+- **Order:** note ids are UUIDv7 from the import's start time plus one millisecond per word, and hashed from the import id and position, like CSV rows. New cards are introduced in note order (§6.3), so the commonest words come first, and a retried job writes the same ids and skips what it already wrote.
+- **Skipped:** words already in the deck (by hanzi), and words the user knows (`word_knowledge`, asked through the learner module's `KnownEntries`, since only learner reads that table). The result counts both: `{imported, skipped, known}`.
+- **Size:** no cap. The deck's `new_per_day` spreads a large level over weeks.
+
 ## 7. Offline-first sync
 
 ### 7.1 Two kinds of data
@@ -726,6 +734,9 @@ v1 uses a hosted, token-billed API. Self-hosting an open-weight model stays poss
 - **Failure:** on a timeout, a provider error or invalid output, the client shows "Couldn't check this one" and offers the four ratings as a self-rated card; the review then has `checker: "self"`.
 - **Evaluation:** the grading cases in §8.10.
 
+### 8.14 Decks about a topic
+"Make a deck about food" (PRD A13) reuses extraction (§8.6): one structured call returns about 20–40 candidate words for the topic, given the learner's level and band estimates (§9) and a sample of known words, so it aims at the user's level or one band above. Every candidate is resolved against the dictionary; candidates that aren't headwords are dropped and reported separately (FR-AI-9), and words the user knows or already has in a deck are removed. The client shows the rest with dictionary pinyin, meanings and HSK levels, all ticked; the user unticks what they don't want and confirms, and the deck and its notes are created through the ordinary notes API with origin `tutor`. The AI never creates the deck itself (ADR-0008), and no AI text becomes card data (ADR-0009). Answers are cached by topic and level band (§8.8), so "food, HSK 2" is generated once for everyone at that level, and the call counts toward the daily budget (§8.9).
+
 ## 9. Vocabulary check and learner level
 
 ### 9.1 Purpose
@@ -860,7 +871,7 @@ Base path `/v1`. JSON; errors use RFC 9457 `application/problem+json`. Cursor pa
 | Sign-in | Cloudflare Access in front of the app (ADR-0018); sign out at `/cdn-cgi/access/logout` |
 | Account | `GET /me` · `PATCH /me/settings` (explanation language, tone colours, timezone, day start) · `GET /devices` · `PUT /devices/{id}` · `DELETE /devices/{id}` |
 | Dictionary | `GET /dict/search?q=` · `GET /dict/entries/{id}` |
-| Decks | `GET /decks` · `POST /decks` · `GET /decks/{id}` · `PATCH /decks/{id}` · `DELETE /decks/{id}` |
+| Decks | `GET /decks` · `POST /decks` · `GET /decks/{id}` · `PATCH /decks/{id}` · `DELETE /decks/{id}` · `POST /decks/{id}/hsk` (add an HSK level's words, §6.8) → `202 {job_id}` |
 | Notes and cards | `GET /decks/{id}/notes?after=` · `POST /decks/{id}/notes` · `GET /notes?entry_id=` · `GET /notes/{id}` · `PATCH /notes/{id}` · `DELETE /notes/{id}` · `PATCH /cards/{id} {suspended}` |
 | Imports | `POST /decks/{id}/import?import_id=` (body: the CSV) → `202 {job_id}` · `GET /jobs/{id}` |
 | Study | `GET /study/queue?deck=` (cards carry rating previews, §6.3, and exercise content, §6.7) · `GET /study/summary` (§6.6) · `POST /reviews` (with `exercise` for exercises) · `POST /exercises/grade` (AI-checked exercises, §8.13) |
@@ -963,13 +974,13 @@ Assumes about 8–10 hours per week.
 | M1 | Content & search | 2 | CC-CEDICT / Tatoeba / HSK importers, pinyin utils, search API | "ma" → 妈 / 马 / 吗; re-import is a no-op |
 | M2 | Study core | 2 | Sign-in (Cloudflare Access, ADR-0018), devices, decks, notes, cards, FSRS wrapper, reviews, due queue, study day, CSV import job | Full review session via API; replay test passes |
 | M3 | Daily-usable client | 2 | Installable PWA: login, search, add, review, decks; `word_knowledge` + "I already know this"; first deploy | Owner studies with it daily |
-| M3.5 | Practice | 2 | Exercises checked by the app (§6.7): typed answers on recall cards, tones, cloze and sentence-order cards, sentence selection from Tatoeba, gated introduction, suggested ratings, `review_logs.exercise`, card types per deck | A word moves from recognition to cloze and order as it matures; every exercise review stores its answer |
-| M4 | Vocabulary check + AI tutor | 4.5 | Pseudo-word bank, tap-grid check, scoring, `Knowledge()` function, learner profile, simulation tests; provider interface + adapter, tools, agent loop, SSE, chips, extraction, Inbox, cache, budgets, eval set; AI-checked translate and use exercises (§8.13) | Simulation targets met (§9.9); ask → chip → card in under 5 s; eval pinyin errors < 2%; grading agreement ≥ 90% with no more than 5% of correct answers marked wrong |
+| M3.5 | Practice | 2.5 | Decks started from an HSK level (§6.8); exercises checked by the app (§6.7): typed answers on recall cards, tones, cloze and sentence-order cards, sentence selection from Tatoeba, gated introduction, suggested ratings, `review_logs.exercise`, card types per deck | A word moves from recognition to cloze and order as it matures; every exercise review stores its answer |
+| M4 | Vocabulary check + AI tutor | 4.5 | Pseudo-word bank, tap-grid check, scoring, `Knowledge()` function, learner profile, simulation tests; provider interface + adapter, tools, agent loop, SSE, chips, extraction, Inbox, cache, budgets, eval set; AI-checked translate and use exercises (§8.13); decks about a topic (§8.14) | Simulation targets met (§9.9); ask → chip → card in under 5 s; eval pinyin errors < 2%; grading agreement ≥ 90% with no more than 5% of correct answers marked wrong |
 | M5 | Offline sync | 3 | HLC, outbox, push/pull/snapshot, conflict rules, compaction, property tests | Convergence test passes thousands of runs; offline demo |
 | M6 | Insight | 1.5 | Stats, forecast, FSRS tuning job | Retention chart; nightly tuning |
 | M7 | Production polish | 1.5 | Dashboards, k6 load tests, rate limits, README, ADRs, demo video | Published numbers and write-up |
 
-Total: about 19.5 weeks. Daily use begins after M3; exercises checked by the app follow in M3.5; the vocabulary check and tutor arrive together at M4, since the tutor is the main user of the learner level.
+Total: about 20 weeks. Daily use begins after M3; exercises checked by the app follow in M3.5; the vocabulary check and tutor arrive together at M4, since the tutor is the main user of the learner level.
 
 ## 15. Architecture decision records
 

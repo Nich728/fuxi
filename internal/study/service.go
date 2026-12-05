@@ -28,7 +28,13 @@ type Service struct {
 	dict    Dictionary
 	devices Devices
 	params  ParamsSource
+	known   KnownWords
 }
+
+// UseKnownWords sets where study learns which words a user already knows.
+// It's set after construction because learner is built from study (it pauses
+// cards through it); until then, no word counts as known.
+func (s *Service) UseKnownWords(k KnownWords) { s.known = k }
 
 // NewService returns a Service.
 func NewService(pool *pgxpool.Pool, clk clock.Clock, dict Dictionary, devices Devices, params ParamsSource) *Service {

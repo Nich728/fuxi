@@ -36,6 +36,7 @@ func (h *Handler) Routes(r chi.Router) {
 	r.Get("/decks/{id}/notes", h.listNotes)
 	r.Post("/decks/{id}/notes", h.createNote)
 	r.Post("/decks/{id}/import", h.importCSV)
+	r.Post("/decks/{id}/hsk", h.addHSK)
 	r.Get("/notes", h.notesForEntry)
 	r.Get("/notes/{id}", h.getNote)
 	r.Patch("/notes/{id}", h.updateNote)
@@ -207,6 +208,30 @@ func (h *Handler) importCSV(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	jobID, err := h.svc.StartImport(r.Context(), p.UserID, deckID, importID, data)
+	if err != nil {
+		h.fail(w, r, err)
+		return
+	}
+	httpx.WriteJSON(w, http.StatusAccepted, map[string]int64{"job_id": jobID})
+}
+
+// addHSK: POST /decks/{id}/hsk with {"import_id": "<uuid>", "level": 1}.
+// Adds an HSK level's words to the deck as a job (SYSTEM_DESIGN §6.8).
+// Returns 202 {"job_id": 42}; follow it with GET /jobs/42.
+func (h *Handler) addHSK(w http.ResponseWriter, r *http.Request) {
+	p, _ := principal.From(r.Context())
+	deckID, ok := httpx.UUIDParam(w, r, "id")
+	if !ok {
+		return
+	}
+	var body struct {
+		ImportID uuid.UUID `json:"import_id"`
+		Level    int       `json:"level"`
+	}
+	if !httpx.DecodeJSON(w, r, &body) {
+		return
+	}
+	jobID, err := h.svc.StartHSK(r.Context(), p.UserID, deckID, body.ImportID, body.Level)
 	if err != nil {
 		h.fail(w, r, err)
 		return

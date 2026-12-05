@@ -77,3 +77,16 @@ WHERE id = ANY(sqlc.arg(ids)::bigint[]);
 SELECT coalesce(max(finished_at), 'epoch')::timestamptz AS version
 FROM import_runs
 WHERE status = 'succeeded';
+
+-- name: LevelWords :many
+-- The words of one HSK level (SYSTEM_DESIGN §6.8), one entry per simplified
+-- word: a word tagged under several readings keeps its most frequent one,
+-- ordinary entries before pointer entries. Most frequent words first.
+SELECT id, simplified, pinyin_marked, definitions, frequency_rank
+FROM (
+    SELECT DISTINCT ON (simplified) id, simplified, pinyin_marked, definitions, frequency_rank
+    FROM dict_entries
+    WHERE hsk_level = sqlc.arg(level)::smallint
+    ORDER BY simplified, secondary, frequency_rank ASC NULLS LAST, id
+) w
+ORDER BY frequency_rank ASC NULLS LAST, id;

@@ -259,6 +259,16 @@ type Dictionary interface {
 	// Headword returns the entries written exactly as hanzi (simplified or
 	// traditional), best first.
 	Headword(ctx context.Context, hanzi string) ([]DictEntry, error)
+	// LevelWords returns one HSK level's words, one entry each, most
+	// frequent first (SYSTEM_DESIGN §6.8). Level 7 is the 7–9 band.
+	LevelWords(ctx context.Context, level int) ([]DictEntry, error)
+}
+
+// KnownWords is the part of internal/learner that study uses: only learner
+// reads word_knowledge.
+type KnownWords interface {
+	// KnownEntries returns which of the entries the user knows.
+	KnownEntries(ctx context.Context, userID uuid.UUID, entryIDs []int64) (map[int64]bool, error)
 }
 
 // Devices is the part of internal/identity that study uses.

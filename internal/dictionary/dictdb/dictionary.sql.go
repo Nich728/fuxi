@@ -106,6 +106,54 @@ func (q *Queries) GetEntry(ctx context.Context, id int64) (GetEntryRow, error) {
 	return i, err
 }
 
+const levelWords = `-- name: LevelWords :many
+SELECT id, simplified, pinyin_marked, definitions, frequency_rank
+FROM (
+    SELECT DISTINCT ON (simplified) id, simplified, pinyin_marked, definitions, frequency_rank
+    FROM dict_entries
+    WHERE hsk_level = $1::smallint
+    ORDER BY simplified, secondary, frequency_rank ASC NULLS LAST, id
+) w
+ORDER BY frequency_rank ASC NULLS LAST, id
+`
+
+type LevelWordsRow struct {
+	ID            int64
+	Simplified    string
+	PinyinMarked  string
+	Definitions   []string
+	FrequencyRank pgtype.Int4
+}
+
+// The words of one HSK level (SYSTEM_DESIGN §6.8), one entry per simplified
+// word: a word tagged under several readings keeps its most frequent one,
+// ordinary entries before pointer entries. Most frequent words first.
+func (q *Queries) LevelWords(ctx context.Context, level int16) ([]LevelWordsRow, error) {
+	rows, err := q.db.Query(ctx, levelWords, level)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []LevelWordsRow{}
+	for rows.Next() {
+		var i LevelWordsRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.Simplified,
+			&i.PinyinMarked,
+			&i.Definitions,
+			&i.FrequencyRank,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listExamples = `-- name: ListExamples :many
 SELECT s.id, s.source, s.zh, s.en, s.max_hsk
 FROM sentence_words sw

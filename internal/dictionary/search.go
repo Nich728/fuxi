@@ -314,6 +314,27 @@ func (s *Service) Lookup(ctx context.Context, id int64) (Entry, error) {
 	}, nil
 }
 
+// ErrBadLevel is returned for an HSK level outside 1–7 (7 is the 7–9 band).
+var ErrBadLevel = errors.New("HSK level must be 1 to 7")
+
+// LevelWords returns the words of one HSK level, one entry per word, most
+// frequent first (SYSTEM_DESIGN §6.8).
+func (s *Service) LevelWords(ctx context.Context, level int) ([]Entry, error) {
+	if level < 1 || level > 7 {
+		return nil, ErrBadLevel
+	}
+	rows, err := s.q.LevelWords(ctx, int16(level))
+	if err != nil {
+		return nil, fmt.Errorf("level %d words: %w", level, err)
+	}
+	out := make([]Entry, len(rows))
+	for i, r := range rows {
+		lv := level
+		out[i] = Entry{ID: r.ID, Simplified: r.Simplified, Pinyin: r.PinyinMarked, Definitions: r.Definitions, HSKLevel: &lv}
+	}
+	return out, nil
+}
+
 // Headword returns the entries written exactly as hanzi, in simplified or
 // traditional characters, ranked as search ranks them. It never segments.
 func (s *Service) Headword(ctx context.Context, hanzi string) ([]Entry, error) {

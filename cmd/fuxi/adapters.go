@@ -36,6 +36,18 @@ func (d studyDictionary) Headword(ctx context.Context, hanzi string) ([]study.Di
 	return out, nil
 }
 
+func (d studyDictionary) LevelWords(ctx context.Context, level int) ([]study.DictEntry, error) {
+	es, err := d.svc.LevelWords(ctx, level)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]study.DictEntry, len(es))
+	for i, e := range es {
+		out[i] = toStudyEntry(e)
+	}
+	return out, nil
+}
+
 func toStudyEntry(e dictionary.Entry) study.DictEntry {
 	return study.DictEntry{ID: e.ID, Hanzi: e.Simplified, Pinyin: e.Pinyin, Meaning: strings.Join(e.Definitions, "; ")}
 }

@@ -113,6 +113,9 @@ export const api = {
 
   importCSV: (deckId: string, importId: string, file: Blob) =>
     request<{ job_id: number }>('POST', `/decks/${deckId}/import?import_id=${importId}`, undefined, file),
+  /** Adds an HSK level's words to a deck, as a job (SYSTEM_DESIGN §6.8). Level 7 is the 7–9 band. */
+  addHSK: (deckId: string, importId: string, level: number) =>
+    request<{ job_id: number }>('POST', `/decks/${deckId}/hsk`, { import_id: importId, level }),
   job: (id: number) => get<Job>(`/jobs/${id}`),
 
   queue: (deckId?: string) => get<Queue>('/study/queue' + (deckId ? '?deck=' + deckId : '')),

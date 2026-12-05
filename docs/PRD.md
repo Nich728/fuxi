@@ -4,8 +4,8 @@
 |---|---|
 | **Product** | Fuxi (复习, *fùxí*, "to review") |
 | **Owner** | Nicholas Setiono |
-| **Status** | v1.8, all open questions decided |
-| **Last updated** | 25 November 2026 |
+| **Status** | v1.9, all open questions decided |
+| **Last updated** | 5 December 2026 |
 | **Companion doc** | [`SYSTEM_DESIGN.md`](./SYSTEM_DESIGN.md) |
 
 ---
@@ -124,6 +124,7 @@ Priority: **P0** = MVP must-have, **P1** = v1, **P2** = later.
 | A10 | A "use it" card asks me to write my own sentence with a word I know well. The tutor says whether it's correct and natural, shows a corrected version and explains the difference. | P1 |
 | A11 | A translation card gives me an English sentence at my level to write in Chinese, and the tutor accepts any correct translation, not only one fixed answer. | P1 |
 | A12 | AI-checked exercises are capped per day (5 by default). Offline or over the cap, they wait for another day and my other reviews carry on. | P1 |
+| A13 | I can ask for a deck about a topic ("food", "travel", "at the doctor's"). The tutor suggests words at my level that I don't know yet; I see them with dictionary pinyin and meanings, untick any I don't want, and the rest become a new deck. | P1 |
 
 ### Look up and organise
 | ID | Story | Priority |
@@ -133,7 +134,7 @@ Priority: **P0** = MVP must-have, **P1** = v1, **P2** = later.
 | L3 | I can create, rename and delete decks. | P0 |
 | L4 | I can add a word from search to a deck in one tap. | P0 |
 | L5 | I can upload a CSV of class vocabulary (characters, pinyin, meaning) and get a note per row. | P0 |
-| L6 | I can start a deck from an HSK level list. | P1 |
+| L6 | I can start a deck from an HSK level list (1 to 6, or the 7–9 band): its words come in most common first, and words I already know are left out. | P1 |
 | L7 | I can review the Inbox and accept or dismiss each suggestion, or accept all. | P1 |
 | L8 | I can create fill-in-the-blank (cloze) cards for grammar patterns from example sentences. | P1 |
 
@@ -312,8 +313,8 @@ Measured on the owner's own usage, since that's the real test.
 | Release | Milestones | Contents |
 |---|---|---|
 | **MVP** | M0–M3 | Accounts, dictionary and search, decks, notes and cards, FSRS reviews, CSV import, "I already know this", minimal installable web client, deployed. Online-only. |
-| **v0.9** | M3.5 | Exercises checked by the app: typed recall, tones, cloze, sentence order; suggested ratings; card types per deck; exercises unlock as a word matures. |
-| **v1.0** | M4 | Vocabulary check and learner level; AI tutor: prompt bar, streaming answers, word chips, paste-and-extract, Inbox, "Ask about this"; AI-checked translation and "use it" exercises. |
+| **v0.9** | M3.5 | Decks started from an HSK level; exercises checked by the app: typed recall, tones, cloze, sentence order; suggested ratings; card types per deck; exercises unlock as a word matures. |
+| **v1.0** | M4 | Vocabulary check and learner level; AI tutor: prompt bar, streaming answers, word chips, paste-and-extract, Inbox, "Ask about this"; decks about a topic; AI-checked translation and "use it" exercises. |
 | **v1.1** | M5 | Offline-first sync across devices. |
 | **v1.2** | M6–M7 | Stats, forecast, personalised FSRS, observability, load tests, write-up. |
 | **Later** | — | Auto-capture, pinyin checker, text-to-speech audio, stroke order, Discord reminder, simplified / traditional toggle. |

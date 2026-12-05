@@ -141,6 +141,7 @@ type importPayload struct {
 type ImportResult struct {
 	Imported int        `json:"imported"`
 	Skipped  int        `json:"skipped"` // the deck already had that hanzi
+	Known    int        `json:"known"`   // HSK decks: words the user already knows (§6.8)
 	Failed   int        `json:"failed"`
 	Errors   []RowError `json:"errors"`
 }
