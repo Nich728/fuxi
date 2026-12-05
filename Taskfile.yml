@@ -190,6 +190,10 @@ tasks:
     desc: Take a database backup now (the backup service also takes one every day)
     cmds: ["{{.PROD}} exec backup sh /backup.sh once"]
 
+  prod:deploy:
+    desc: "Deploy the tip of main (or a commit) as GitHub Actions does: back up, update, start, check, roll back on failure (ADR-0021)"
+    cmds: ["deploy/production/autodeploy.sh {{.CLI_ARGS}}"]
+
   prod:restore:
     desc: "Restore a backup over the production database, e.g. task prod:restore -- fuxi-20261128-030000.dump"
     prompt: This replaces the production database with the backup. Continue?
