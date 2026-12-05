@@ -26,6 +26,9 @@ jobs:
           if [ -n "$unformatted" ]; then echo "Run gofmt -s -w on:"; echo "$unformatted"; exit 1; fi
       - name: go mod tidy
         run: go mod tidy -diff
+      # The production scripts (shellcheck is preinstalled on the runner).
+      - name: shellcheck
+        run: shellcheck deploy/production/autodeploy.sh
       - run: go vet ./...
       - uses: golangci/golangci-lint-action@v8
         with:
