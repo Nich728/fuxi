@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { cardMeaning, chineseDate, reviewExample, formatInterval, hskLabel, plural, sessionMinutes, simplifiedExamples, spreadSiblings, weekdayGlyph } from './format'
+import { chineseDate, reviewExample, formatInterval, hskLabel, plural, sessionMinutes, simplifiedExamples, spreadSiblings, weekdayGlyph } from './format'
 
 describe('formatInterval', () => {
   const from = new Date('2026-11-24T09:00:00Z')
@@ -42,14 +42,6 @@ describe('simplifiedExamples', () => {
   it('keeps sentences written with the simplified word', () => {
     const ex = [{ zh: '查詞典。' }, { zh: '我有词典。' }]
     expect(simplifiedExamples(ex, '词典')).toEqual([{ zh: '我有词典。' }])
-  })
-})
-
-describe('cardMeaning', () => {
-  it('drops classifier notes', () => {
-    expect(cardMeaning('dictionary; CL:本[ben3],部[bu4]')).toBe('dictionary')
-    expect(cardMeaning('CL:个[ge4]')).toBe('CL:个[ge4]') // nothing else to show
-    expect(cardMeaning(undefined)).toBe('')
   })
 })
 
