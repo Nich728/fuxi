@@ -2,8 +2,8 @@
 
 | | |
 |---|---|
-| **Status** | v2.1, for review |
-| **Last updated** | 5 December 2026 |
+| **Status** | v2.2, for review |
+| **Last updated** | 6 December 2026 |
 | **Companion doc** | [`PRD.md`](./PRD.md) |
 
 This document describes *how* Fuxi is built. The PRD describes *what* it does and *why*. Section numbers here are referenced from code comments and ADRs, so keep them stable when editing.
@@ -805,7 +805,7 @@ func (s *Service) Knowledge(ctx context.Context, userID uuid.UUID, entryIDs []in
 3. **The word's band is in `assumed_known_bands`:** known (assumed).
 4. **Otherwise:** unknown.
 
-Callers: tutor tools (`check_known_words`, `get_learner_profile`), extraction (§8.6), starter-deck generation, and suggestion ranking.
+Callers: tutor tools (`check_known_words`, `get_learner_profile`), extraction (§8.6), starter-deck generation, suggestion ranking, and words for you (§9.10).
 
 ### 9.7 Keeping the level current
 The check is a starting estimate. These rules correct it, in both directions, as real evidence arrives:
@@ -832,6 +832,7 @@ The check is a starting estimate. These rules correct it, in both directions, as
 | `PUT /v1/knowledge/{entry_id} {status}` | "I already know this" (also available as a sync op). M3 accepts `known` only |
 | `DELETE /v1/knowledge/{entry_id}` | Undo "I already know this" |
 | `GET /v1/knowledge?entry_ids=` | The user's rows for up to 200 entries (M3; `Knowledge()` arrives in M4) |
+| `GET /v1/learner/suggestions` | Words for you on the home screen (§9.10) |
 
 A screen sent to the client contains only slot numbers and the text to show; a meaning question contains only its text and four options. Neither reveals whether an item is a pseudo-word, or which option is correct. The server keeps the key.
 
@@ -861,6 +862,16 @@ It asserts:
 Cautious accuracy depends on how many known words they skip (HSK 2.0 runs): 25% skipped gives 42%, 15% gives 65%, 10% gives 71%, 5% gives 81%. This is why the instruction in §9.3 step 3 matters. Asking meaning questions about untapped words was also tried; it raised cautious accuracy only to about 49% and added time, so it isn't used.
 
 The Go test should reproduce these numbers, and the measured results go in the README. This test is also the tool for tuning thresholds such as 0.8, 0.4 and 0.7.
+
+### 9.10 Words for you
+The home screen shows up to 5 words worth learning next (PRD V11, FR-V-10). No AI is involved: the choice comes from the dictionary, HSK levels, frequency and `Knowledge()`.
+
+- **Candidates:** dictionary entries, one per word as for HSK decks (§6.8), in the learner's current band or the one above, ordered by frequency rank.
+- **Filtered out:** words `Knowledge()` reports as known or learning (§9.6), and words with a note in any of the user's decks, suspended or not. Study tells learner which entries are in decks through a small interface, as it does for HSK decks the other way round.
+- **Stable for the day:** the first 5 that survive, taken from a window of the 50 most frequent candidates and shuffled with a seed of the user id and the study day (§6.4), so the list doesn't change on every refresh but differs from day to day. A word drops out of the list as soon as it's added or marked known.
+- **Actions:** **+** opens the existing add-to-deck sheet (note fields from the dictionary, ADR-0009); **Know** is "I already know this" (`PUT /v1/knowledge/{entry_id}`), which also raises the level estimate (§9.7).
+- **No level yet:** before a check or a hand-set level (§9.8), the endpoint returns no words and the home screen shows an invitation to take the check.
+- **Cost:** one query over the band's words (at most about 5,600 for 7–9) with the same batched `Knowledge()` lookup; no table of its own and nothing to sync.
 
 ## 10. API
 
@@ -975,7 +986,7 @@ Assumes about 8–10 hours per week.
 | M2 | Study core | 2 | Sign-in (Cloudflare Access, ADR-0018), devices, decks, notes, cards, FSRS wrapper, reviews, due queue, study day, CSV import job | Full review session via API; replay test passes |
 | M3 | Daily-usable client | 2 | Installable PWA: login, search, add, review, decks; `word_knowledge` + "I already know this"; first deploy | Owner studies with it daily |
 | M3.5 | Practice | 2.5 | Decks started from an HSK level (§6.8); exercises checked by the app (§6.7): typed answers on recall cards, tones, cloze and sentence-order cards, sentence selection from Tatoeba, gated introduction, suggested ratings, `review_logs.exercise`, card types per deck | A word moves from recognition to cloze and order as it matures; every exercise review stores its answer |
-| M4 | Vocabulary check + AI tutor | 4.5 | Pseudo-word bank, tap-grid check, scoring, `Knowledge()` function, learner profile, simulation tests; provider interface + adapter, tools, agent loop, SSE, chips, extraction, Inbox, cache, budgets, eval set; AI-checked translate and use exercises (§8.13); decks about a topic (§8.14) | Simulation targets met (§9.9); ask → chip → card in under 5 s; eval pinyin errors < 2%; grading agreement ≥ 90% with no more than 5% of correct answers marked wrong |
+| M4 | Vocabulary check + AI tutor | 4.5 | Pseudo-word bank, tap-grid check, scoring, `Knowledge()` function, learner profile, simulation tests, words for you on Home (§9.10); provider interface + adapter, tools, agent loop, SSE, chips, extraction, Inbox, cache, budgets, eval set; AI-checked translate and use exercises (§8.13); decks about a topic (§8.14) | Simulation targets met (§9.9); ask → chip → card in under 5 s; eval pinyin errors < 2%; grading agreement ≥ 90% with no more than 5% of correct answers marked wrong |
 | M5 | Offline sync | 3 | HLC, outbox, push/pull/snapshot, conflict rules, compaction, property tests | Convergence test passes thousands of runs; offline demo |
 | M6 | Insight | 1.5 | Stats, forecast, FSRS tuning job | Retention chart; nightly tuning |
 | M7 | Production polish | 1.5 | Dashboards, k6 load tests, rate limits, README, ADRs, demo video | Published numbers and write-up |

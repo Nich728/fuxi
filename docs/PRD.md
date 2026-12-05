@@ -4,8 +4,8 @@
 |---|---|
 | **Product** | Fuxi (复习, *fùxí*, "to review") |
 | **Owner** | Nicholas Setiono |
-| **Status** | v1.9, all open questions decided |
-| **Last updated** | 5 December 2026 |
+| **Status** | v1.10, all open questions decided |
+| **Last updated** | 6 December 2026 |
 | **Companion doc** | [`SYSTEM_DESIGN.md`](./SYSTEM_DESIGN.md) |
 
 ---
@@ -108,6 +108,7 @@ Priority: **P0** = MVP must-have, **P1** = v1, **P2** = later.
 | V8 | My level keeps updating from my reviews and "I already know this" taps, and I can see it on my profile. | P1 |
 | V9 | I can retake the check at any time. | P1 |
 | V10 | On the result screen, I can tap **Sharpen my estimate** to continue for up to 30 more words if I want a more precise result. | P1 |
+| V11 | The home screen shows a few **words for me**: common words at my level or just above that I don't know yet and don't have in a deck. I can add one to a deck, or tap **I already know this**, with one tap each. | P1 |
 
 ### Ask and capture (AI tutor)
 | ID | Story | Priority |
@@ -202,6 +203,10 @@ Skipping is allowed at step 2 or 3. You then pick a level by hand, and the app r
 │  Today: 23 due · 5 new        [ Start ]   │
 │  Inbox: 4 suggestions          [ Review ] │
 ├───────────────────────────────────────────┤
+│  Words for you                            │
+│   邻居 línjū neighbour     [ + ] [ Know ] │
+│   参加 cānjiā take part in [ + ] [ Know ] │
+├───────────────────────────────────────────┤
 │  Decks                                    │
 │   Class — Week 6        12 due            │
 │   HSK 3                  9 due            │
@@ -245,6 +250,7 @@ Skipping is allowed at step 2 or 3. You then pick a level by hand, and the app r
 - **FR-V-7** If a known word is later failed in a review, it stops counting as known.
 - **FR-V-8** The learner level is recalculated at least daily from all of the above, and can move up as well as down.
 - **FR-V-9** Interrupted checks can be resumed: answering the same question twice (for example on a retry) records it once.
+- **FR-V-10** **Words for you** (V11) shows up to 5 words on the home screen, chosen without AI: words in the learner's current band or the one above, not known (FR-V-5) and not in any of their decks, most common first. The list stays the same for the rest of the study day and changes the next day. Before a check or a hand-set level, it shows an invitation to take the check instead.
 
 ### 8.3 AI tutor
 - **FR-AI-1** Answers stream token by token, and the first text appears within 2 seconds (p95).
@@ -314,7 +320,7 @@ Measured on the owner's own usage, since that's the real test.
 |---|---|---|
 | **MVP** | M0–M3 | Accounts, dictionary and search, decks, notes and cards, FSRS reviews, CSV import, "I already know this", minimal installable web client, deployed. Online-only. |
 | **v0.9** | M3.5 | Decks started from an HSK level; exercises checked by the app: typed recall, tones, cloze, sentence order; suggested ratings; card types per deck; exercises unlock as a word matures. |
-| **v1.0** | M4 | Vocabulary check and learner level; AI tutor: prompt bar, streaming answers, word chips, paste-and-extract, Inbox, "Ask about this"; decks about a topic; AI-checked translation and "use it" exercises. |
+| **v1.0** | M4 | Vocabulary check and learner level; words for you on the home screen; AI tutor: prompt bar, streaming answers, word chips, paste-and-extract, Inbox, "Ask about this"; decks about a topic; AI-checked translation and "use it" exercises. |
 | **v1.1** | M5 | Offline-first sync across devices. |
 | **v1.2** | M6–M7 | Stats, forecast, personalised FSRS, observability, load tests, write-up. |
 | **Later** | — | Auto-capture, pinyin checker, text-to-speech audio, stroke order, Discord reminder, simplified / traditional toggle. |

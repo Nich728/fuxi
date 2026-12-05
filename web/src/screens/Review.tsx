@@ -7,7 +7,7 @@ import { useApp } from '../app/state'
 import { ArrowIcon, CloseIcon } from '../components/Icons'
 import { DotSeal } from '../components/DotSeal'
 import { Empty, ErrorState, Loading, Pinyin, Roll } from '../components/ui'
-import { cardMeaning, formatInterval, hskLabel, plural, reviewExample, spreadSiblings } from '../lib/format'
+import { formatInterval, hskLabel, meaningSenses, plural, reviewExample, splitOnWord, spreadSiblings } from '../lib/format'
 import { celebrateToday } from '../lib/motion'
 import { isReady } from '../lib/queue'
 import './review.css'
@@ -273,7 +273,7 @@ function CardView({ card, deckName, revealed }: { card: QueueCard; deckName?: st
       <div className="card-face">
         {recall ? (
           <>
-            <p className="recall-prompt">{cardMeaning(f.meaning)}</p>
+            <Senses meaning={f.meaning} definitions={entry?.definitions} prompt />
             {revealed && <span className="hanzi card-hanzi card-hanzi-answer">{f.hanzi}</span>}
           </>
         ) : (
@@ -285,11 +285,21 @@ function CardView({ card, deckName, revealed }: { card: QueueCard; deckName?: st
         {revealed && (
           <>
             <Pinyin text={f.pinyin} className="card-pinyin" />
-            {!recall && <p className="serif card-meaning">{cardMeaning(f.meaning)}</p>}
+            {!recall && <Senses meaning={f.meaning} definitions={entry?.definitions} />}
             {f.notes && <p className="meta card-notes">{f.notes}</p>}
             {example && (
               <figure className="example">
-                <blockquote className="example-zh hanzi">{example.zh}</blockquote>
+                <blockquote className="example-zh hanzi">
+                  {splitOnWord(example.zh, entry!.simplified).map((p, i) =>
+                    p.word ? (
+                      <mark key={i} className="example-word">
+                        {p.text}
+                      </mark>
+                    ) : (
+                      p.text
+                    ),
+                  )}
+                </blockquote>
                 {example.en && <figcaption className="serif example-en">{example.en}</figcaption>}
               </figure>
             )}
@@ -298,6 +308,63 @@ function CardView({ card, deckName, revealed }: { card: QueueCard; deckName?: st
       </div>
       {recall && !revealed && <p className="meta card-hint">Say or write it, then check.</p>}
     </article>
+  )
+}
+
+// A long entry shows its first senses and a button for the rest; hiding
+// only one sense would save nothing.
+const SENSES_SHOWN = 3
+
+/**
+ * A card's meaning, one sense per line (PRD L2): usage labels as small tags,
+ * classifier notes as a "Measure words" line. On a recall card it's the
+ * prompt, so the measure words (a hint) stay hidden there.
+ */
+function Senses({ meaning, definitions, prompt }: { meaning?: string; definitions?: string[]; prompt?: boolean }) {
+  const [open, setOpen] = useState(false)
+  const { senses, measureWords } = useMemo(() => meaningSenses(meaning, definitions), [meaning, definitions])
+  const cut = !open && senses.length > SENSES_SHOWN + 1
+  const shown = cut ? senses.slice(0, SENSES_SHOWN) : senses
+  const cls = `serif ${prompt ? 'recall-prompt' : 'card-meaning'}`
+
+  return (
+    <div className="senses-block">
+      {senses.length === 1 ? (
+        <p className={cls}>
+          <SenseText sense={senses[0]} />
+        </p>
+      ) : (
+        senses.length > 1 && (
+          <ol className={`${cls} senses`}>
+            {shown.map((s, i) => (
+              <li key={i}>
+                <SenseText sense={s} />
+              </li>
+            ))}
+          </ol>
+        )
+      )}
+      {cut && (
+        <button type="button" className="link-btn senses-more" onClick={() => setOpen(true)}>
+          {plural(senses.length - SENSES_SHOWN, 'more meaning')}
+        </button>
+      )}
+      {!prompt && measureWords.length > 0 && (
+        <p className="meta senses-mw">
+          {measureWords.length === 1 ? 'Measure word' : 'Measure words'}{' '}
+          <span className="hanzi">{measureWords.join('、')}</span>
+        </p>
+      )}
+    </div>
+  )
+}
+
+function SenseText({ sense }: { sense: { tag?: string; text: string } }) {
+  return (
+    <>
+      {sense.tag && <span className="sense-tag">{sense.tag}</span>}
+      {sense.text}
+    </>
   )
 }
 
