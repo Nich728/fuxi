@@ -37,5 +37,5 @@ The image is **built on the machine** from the repository, so the same Compose f
 - **Hosting costs nothing** while usage stays within the Always Free limits, and the domain is the only bill.
 - **Operations are ours:** OS and Docker updates, disk space, and watching the containers. `restart: unless-stopped` and Docker's restart on boot cover crashes and reboots; M7 adds dashboards and alerts.
 - **One machine is a single point of failure.** Acceptable for v1. Daily dumps make the data recoverable, but a dump on the VM's own disk doesn't survive losing the VM, so backups must also be copied off the machine (to the owner's PC now; Cloudflare R2 is a natural later step).
-- **Releases are `git pull` and `task prod:up`:** Compose rebuilds the image, runs migrations first and restarts the API and worker, with a few seconds of downtime. That's fine for one user; zero-downtime deploys can wait until there's a reason.
+- **Releases are `git pull` and `task prod:up`** (automated from GitHub Actions in ADR-0021): Compose rebuilds the image, runs migrations first and restarts the API and worker, with a few seconds of downtime. That's fine for one user; zero-downtime deploys can wait until there's a reason.
 - **AWS stays possible** as a portfolio exercise: the image and the Compose services map directly onto ECS tasks and RDS.

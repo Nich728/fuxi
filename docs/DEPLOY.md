@@ -75,11 +75,38 @@ Open `https://fuxi.<your domain>` on your phone: Cloudflare's sign-in page, then
 5. **Data.** To bring your reviews across, take a backup on the PC (`task prod:backup`), copy the newest file from `deploy/production/backups/` to the same folder on the VM, and run `task prod:restore -- <file>`. To start fresh instead, run `task prod:import`.
 6. **Switch over.** Stop the PC's stack (`task prod:down` there), then run `task prod:up` on the VM. The tunnel reconnects from the VM; nothing changes at Cloudflare. Only one machine should run the tunnel at a time, or requests are split between them.
 
+## 4. Automatic deploys from GitHub (once)
+
+After this, merging to `main` releases: when CI passes, the **Deploy** workflow connects to the VM with a deploy key that can only run `deploy/production/autodeploy.sh`. The script backs up the database, moves to the tested commit, runs `task prod:up`, checks health, and goes back to the previous commit if the new one doesn't come up (ADR-0021).
+
+1. **A deploy key**, made on your PC (not the VM), with no passphrase:
+   ```sh
+   ssh-keygen -t ed25519 -N "" -C "fuxi deploy" -f fuxi-deploy
+   ```
+2. **The GitHub side.** In the repository, **Settings → Environments → New environment** `production`; under **Deployment branches and tags**, choose **Selected branches and tags** and add `main`. Then add three **environment secrets**:
+
+   | Secret | Value |
+   |---|---|
+   | `DEPLOY_KEY` | the whole private key file `fuxi-deploy` |
+   | `DEPLOY_HOST` | the VM's public IP address |
+   | `DEPLOY_KNOWN_HOSTS` | the VM's host keys: `ssh-keygen -F <vm-ip>` on a PC that has already connected to it (drop the `#` line), or `ssh-keyscan <vm-ip>` |
+
+   Or with the GitHub CLI: `gh api -X PUT repos/<owner>/fuxi/environments/production`, then `gh secret set DEPLOY_KEY --env production < fuxi-deploy` and so on.
+3. **The VM side.** Add the public key (`fuxi-deploy.pub`) as one line in `~/.ssh/authorized_keys`, locked to the script:
+   ```
+   command="/home/ubuntu/fuxi/deploy/production/autodeploy.sh",no-pty,no-port-forwarding,no-agent-forwarding,no-X11-forwarding ssh-ed25519 AAAA… fuxi deploy
+   ```
+   The checkout on the VM must be on branch `main` with the script present (`git pull` once by hand).
+4. **Delete the private key from your PC.** GitHub keeps the only copy; to rotate, make a new pair and replace both halves.
+5. **Try it:** **Actions → Deploy → Run workflow**. The log shows the commits being deployed, the backup, the build and `running <commit>`, or "already running …" when there's nothing new.
+
+A failed deploy shows as a red run in the Actions tab, and GitHub emails you. The code is back on the previous commit by then; if the release had a migration, the script says so, and the backup it took first is the way back (`task prod:restore`).
+
 ## Day to day
 
 | Task | Command |
 |---|---|
-| Deploy a new version | `git pull && task prod:up` (rebuilds, migrates, restarts; a few seconds of downtime) |
+| Deploy a new version | Merge to `main` (section 4). By hand: `task prod:deploy`, or `git pull && task prod:up` (rebuilds, migrates, restarts; a few seconds of downtime) |
 | Logs | `task prod:logs` or `task prod:logs -- api cloudflared` |
 | Containers | `task prod:ps` |
 | Back up now | `task prod:backup` (one runs at start-up and then daily; 14 days are kept) |
