@@ -88,6 +88,26 @@ func (s *Service) Knowledge(ctx context.Context, userID uuid.UUID, entryIDs []in
 	return out, nil
 }
 
+// KnownEntries returns which of the entries the user knows (status known).
+// Unlike Knowledge it has no size limit: the study module asks it about a
+// whole HSK level at once (SYSTEM_DESIGN §6.8).
+func (s *Service) KnownEntries(ctx context.Context, userID uuid.UUID, entryIDs []int64) (map[int64]bool, error) {
+	known := map[int64]bool{}
+	if len(entryIDs) == 0 {
+		return known, nil
+	}
+	rows, err := s.q.ListKnowledge(ctx, learnerdb.ListKnowledgeParams{UserID: userID, EntryIds: entryIDs})
+	if err != nil {
+		return nil, fmt.Errorf("list knowledge: %w", err)
+	}
+	for _, r := range rows {
+		if r.Status == "known" {
+			known[r.EntryID] = true
+		}
+	}
+	return known, nil
+}
+
 // MarkKnown is "I already know this" (SYSTEM_DESIGN §9.7): it records the word
 // as known and suspends any of its cards that have never been reviewed, in one
 // transaction. Repeating it changes nothing. It returns the cards suspended.

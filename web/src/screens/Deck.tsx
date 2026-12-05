@@ -1,5 +1,5 @@
-import { useEffect, useRef, useState } from 'react'
-import { Link, useLocation } from 'wouter'
+import { useRef, useState } from 'react'
+import { Link, useLocation, useSearchParams } from 'wouter'
 import { api } from '../api/client'
 import { uuidv7 } from '../api/ids'
 import type { Deck, ImportResult, Note } from '../api/types'
@@ -7,6 +7,7 @@ import { useApp } from '../app/state'
 import { ArrowIcon } from '../components/Icons'
 import { Empty, ErrorState, Loading, Pinyin, Screen, Sheet, TopBar } from '../components/ui'
 import { plural } from '../lib/format'
+import { useJob } from '../lib/useJob'
 import { useResource } from '../lib/useResource'
 import './deck.css'
 
@@ -55,6 +56,14 @@ function DeckBody({
   const [deck, setDeck] = useState(initial)
   const [notes, setNotes] = useState(firstPage)
   const [cursor, setCursor] = useState(firstCursor)
+  // A reload (after an import or HSK words) brings a new first page: start over from it.
+  const [loaded, setLoaded] = useState(firstPage)
+  if (firstPage !== loaded) {
+    setLoaded(firstPage)
+    setDeck(initial)
+    setNotes(firstPage)
+    setCursor(firstCursor)
+  }
   const [open, setOpen] = useState<Note>()
   const [renaming, setRenaming] = useState(false)
   const [deleting, setDeleting] = useState(false)
@@ -82,6 +91,7 @@ function DeckBody({
 
   return (
     <>
+      <AddingWords onDone={reload} />
       <header className="deck-head">
         <h1 className="display">{deck.name}</h1>
         <p className="serif num">
@@ -191,6 +201,50 @@ function DeckBody({
   )
 }
 
+/**
+ * While an HSK level's words are being added (the deck page opens with
+ * ?adding=<job id> after "New deck" starts them), a line says so; when the
+ * job finishes it says how many were added and reloads the deck.
+ */
+function AddingWords({ onDone }: { onDone: () => void }) {
+  const [params, setParams] = useSearchParams()
+  const raw = params.get('adding')
+  const jobId = raw && /^\d+$/.test(raw) ? Number(raw) : undefined
+  const [outcome, setOutcome] = useState<{ result?: ImportResult; error?: string }>()
+
+  useJob(jobId, (job, err) => {
+    setParams({}, { replace: true })
+    if (err) setOutcome({ error: err.message })
+    else if (job?.status === 'succeeded' && job.result) {
+      setOutcome({ result: job.result })
+      onDone()
+    } else setOutcome({ error: job?.error ?? "The words couldn't be added." })
+  })
+
+  if (jobId !== undefined) {
+    return (
+      <p className="adding serif" role="status">
+        Adding the words<span className="adding-dots" aria-hidden="true" />
+      </p>
+    )
+  }
+  if (!outcome) return null
+  if (outcome.error) {
+    return (
+      <p className="adding form-error" role="alert">
+        {outcome.error}
+      </p>
+    )
+  }
+  const r = outcome.result!
+  return (
+    <p className="adding serif" role="status">
+      {plural(r.imported, 'word')} added.
+      {r.known ? ` ${plural(r.known, 'word')} you already know ${r.known === 1 ? 'was' : 'were'} left out.` : ''}
+    </p>
+  )
+}
+
 /** A word in the deck: its cards, which can be paused (PRD R7), and delete. */
 function NoteSheet({ note, onClose, onDeleted }: { note: Note; onClose: () => void; onDeleted: () => void }) {
   const { toast } = useApp()
@@ -279,39 +333,15 @@ function CsvImport({ deck, onDone }: { deck: Deck; onDone: () => void }) {
   const [error, setError] = useState<string>()
   const [jobId, setJobId] = useState<number>()
 
-  useEffect(() => {
-    if (jobId === undefined) return
-    let live = true
-    let delay = 500
-    const poll = async () => {
-      try {
-        const job = await api.job(jobId)
-        if (!live) return
-        if (job.status === 'queued' || job.status === 'running') {
-          delay = Math.min(delay * 1.5, 4000)
-          setTimeout(poll, delay)
-          return
-        }
-        setStatus('idle')
-        setJobId(undefined)
-        if (job.status === 'succeeded' && job.result) {
-          setResult(job.result)
-          onDone()
-        } else {
-          setError(job.error ?? 'The import failed.')
-        }
-      } catch (e) {
-        if (live) {
-          setStatus('idle')
-          setError((e as Error).message)
-        }
-      }
-    }
-    poll()
-    return () => {
-      live = false
-    }
-  }, [jobId, onDone])
+  useJob(jobId, (job, err) => {
+    setStatus('idle')
+    setJobId(undefined)
+    if (err) setError(err.message)
+    else if (job?.status === 'succeeded' && job.result) {
+      setResult(job.result)
+      onDone()
+    } else setError(job?.error ?? 'The import failed.')
+  })
 
   async function upload(f: File) {
     setStatus('uploading')

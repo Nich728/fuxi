@@ -108,3 +108,20 @@ select.setting-input {
 .note-delete {
   margin-top: 16px;
 }
+
+/* HSK words being added (system.md: plain copy, no boxes). */
+.adding {
+  margin: 0 0 16px;
+  font-size: 15px;
+}
+
+.adding-dots::after {
+  content: '…';
+  animation: adding-blink 1.2s steps(2) infinite;
+}
+
+@keyframes adding-blink {
+  50% {
+    opacity: 0.2;
+  }
+}

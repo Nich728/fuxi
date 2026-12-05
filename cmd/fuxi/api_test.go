@@ -436,6 +436,7 @@ func TestAuthorization(t *testing.T) {
 			{"POST", "/v1/decks/" + bDeck + "/notes", map[string]any{"id": aNote, "fields": map[string]any{"hanzi": "x", "meaning": "y"}}, 409},
 		},
 		"POST /v1/decks/{id}/import": {{"POST", "/v1/decks/" + aDeck + "/import?import_id=" + newID(), "猫,māo,cat\n", 404}},
+		"POST /v1/decks/{id}/hsk":    {{"POST", "/v1/decks/" + aDeck + "/hsk", map[string]any{"import_id": newID(), "level": 1}, 404}},
 		"GET /v1/notes":              {{"GET", "/v1/notes?entry_id=" + itoa(cidian), nil, 200}},
 		"GET /v1/notes/{id}":         {{"GET", "/v1/notes/" + aNote, nil, 404}},
 		"PATCH /v1/notes/{id}":       {{"PATCH", "/v1/notes/" + aNote, map[string]any{"fields": map[string]any{"meaning": "hacked"}}, 404}},

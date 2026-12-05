@@ -107,6 +107,7 @@ func newRouter(d routerDeps) http.Handler {
 	ids := identity.NewService(pool, clk, d.ownerEmail)
 	studySvc := study.NewService(pool, clk, studyDictionary{dictSvc}, ids, scheduling.NewStore(pool))
 	learnerSvc := learner.NewService(pool, clk, studySvc)
+	studySvc.UseKnownWords(learnerSvc)
 
 	r := chi.NewRouter()
 	r.Use(middleware.RequestID)

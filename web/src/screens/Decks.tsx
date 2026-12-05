@@ -4,7 +4,7 @@ import { api } from '../api/client'
 import { uuidv7 } from '../api/ids'
 import { PlusIcon } from '../components/Icons'
 import { Empty, ErrorState, Loading, Screen, Sheet } from '../components/ui'
-import { plural } from '../lib/format'
+import { hskLabel, plural } from '../lib/format'
 import { useResource } from '../lib/useResource'
 
 /** Decks (PRD L3): divided rows with today's counts. */
@@ -62,12 +62,24 @@ export function DecksScreen() {
   )
 }
 
+const LEVELS = [1, 2, 3, 4, 5, 6, 7]
+
+const levelName = (level: number) => hskLabel(level) ?? ''
+
 function NewDeckSheet({ open, onOpenChange }: { open: boolean; onOpenChange: (o: boolean) => void }) {
   const [, navigate] = useLocation()
   const [name, setName] = useState('')
   const [perDay, setPerDay] = useState(20)
+  // 0: an empty deck; 1–6: that HSK level; 7: the 7–9 band (SYSTEM_DESIGN §6.8).
+  const [level, setLevel] = useState(0)
   const [error, setError] = useState<string>()
   const [busy, setBusy] = useState(false)
+
+  function chooseLevel(next: number) {
+    // Name the deck after the level, unless the user typed a name of their own.
+    if (!name.trim() || name === levelName(level)) setName(next ? levelName(next) : '')
+    setLevel(next)
+  }
 
   async function create(e: React.FormEvent) {
     e.preventDefault()
@@ -79,9 +91,12 @@ function NewDeckSheet({ open, onOpenChange }: { open: boolean; onOpenChange: (o:
     setError(undefined)
     try {
       const deck = await api.createDeck(uuidv7(), name.trim(), { new_per_day: perDay })
+      // The level's words are added in the background; the deck page follows the job.
+      const adding = level ? (await api.addHSK(deck.id, uuidv7(), level)).job_id : undefined
       onOpenChange(false)
       setName('')
-      navigate(`/decks/${deck.id}`)
+      setLevel(0)
+      navigate(adding ? `/decks/${deck.id}?adding=${adding}` : `/decks/${deck.id}`)
     } catch (err) {
       setError((err as Error).message)
     } finally {
@@ -92,6 +107,20 @@ function NewDeckSheet({ open, onOpenChange }: { open: boolean; onOpenChange: (o:
   return (
     <Sheet open={open} onOpenChange={onOpenChange} title="New deck">
       <form className="form" onSubmit={create}>
+        <div className="field">
+          <label className="label" htmlFor="new-deck-start">
+            Start with
+          </label>
+          <select id="new-deck-start" className="input" value={level} onChange={(e) => chooseLevel(Number(e.target.value))}>
+            <option value={0}>No words yet</option>
+            {LEVELS.map((l) => (
+              <option key={l} value={l}>
+                The {levelName(l)} words
+              </option>
+            ))}
+          </select>
+          {level > 0 && <p className="meta">Most common words first. Words you already know are left out.</p>}
+        </div>
         <label className="field">
           <span className="label">Name</span>
           <input

@@ -143,6 +143,7 @@ export interface Knowledge {
 export interface ImportResult {
   imported: number
   skipped: number // the deck already had that hanzi
+  known?: number // HSK decks: words the user already knows, left out
   failed: number
   errors: { line: number; message: string }[]
 }
