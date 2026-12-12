@@ -21,7 +21,9 @@ import (
 	"github.com/Nich728/fuxi/internal/identity"
 	"github.com/Nich728/fuxi/internal/jobs"
 	"github.com/Nich728/fuxi/internal/platform/clock"
+	"github.com/Nich728/fuxi/internal/platform/config"
 	"github.com/Nich728/fuxi/internal/platform/testdb"
+	"github.com/Nich728/fuxi/internal/reminders"
 	"github.com/Nich728/fuxi/internal/scheduling"
 	"github.com/Nich728/fuxi/internal/study"
 )
@@ -43,7 +45,16 @@ func newTestAPI(t *testing.T) *testAPI {
 	clk := clock.NewFake(time.Date(2026, 11, 14, 2, 0, 0, 0, time.UTC))
 	log := slog.New(slog.NewTextHandler(testWriter{t}, &slog.HandlerOptions{Level: slog.LevelWarn}))
 	return &testAPI{t: t, pool: pool, clock: clk, log: log,
-		router: newRouter(routerDeps{pool: pool, log: log, auth: identity.Dev{}, clock: clk, ownerEmail: "owner@example.com"})}
+		router: newRouter(routerDeps{pool: pool, log: log, auth: identity.Dev{}, clock: clk, ownerEmail: "owner@example.com",
+			push: config.Push{PublicKey: "BTestPublicKey", PrivateKey: "test", Subject: "https://fuxi.test"}, sender: &nopSender{}})}
+}
+
+// nopSender stands in for Web Push: reminders are on, nothing leaves the test.
+type nopSender struct{ sent int }
+
+func (s *nopSender) Send(context.Context, reminders.Target, reminders.Message) error {
+	s.sent++
+	return nil
 }
 
 // testWriter sends server logs to the test's output, shown when it fails.
@@ -317,7 +328,7 @@ func TestCSVImport(t *testing.T) {
 	if s := a.must(200, me, "GET", jobPath, nil); s["status"] != "queued" {
 		t.Fatalf("job = %v", s)
 	}
-	w := newWorker(a.pool, a.clock, a.log)
+	w, _ := newWorker(a.pool, a.clock, a.log, config.Push{}, nil)
 	if ran, err := w.RunOnce(context.Background()); !ran || err != nil {
 		t.Fatalf("worker ran=%v err=%v", ran, err)
 	}
@@ -401,6 +412,15 @@ func TestAuthorization(t *testing.T) {
 	aDictNote := newID()
 	a.must(200, alice, "POST", "/v1/decks/"+aDeck+"/notes", map[string]any{"id": aDictNote, "entry_id": cidian, "fields": map[string]any{"notes": "alice secret"}})
 	a.must(200, alice, "PUT", "/v1/knowledge/"+itoa(mao), map[string]any{"status": "known"})
+	// Her phone's daily reminder.
+	aPush := newID()
+	pushBody := func(endpoint string) map[string]any {
+		return map[string]any{"endpoint": endpoint, "remind_at": "20:00", "keys": map[string]any{
+			"p256dh": "BNcRdreALRFXTkOOUHK1EtK2wtaz5Ry4YfYCA_0QTpQtUbVlUls0VJXg7A8u-Ts1XbjhazAkj7I99e8QcYP7DkM",
+			"auth":   "tBHItJI5svbpez7KI4CCXg",
+		}}
+	}
+	a.must(200, alice, "PUT", "/v1/push/subscriptions/"+aPush, pushBody("https://push.example.com/alice-endpoint"))
 
 	// Bob has his own device and deck, so failures can't be blamed on missing data.
 	bDevice, bDeck := newID(), newID()
@@ -411,7 +431,8 @@ func TestAuthorization(t *testing.T) {
 	}), "cards")[0]["id"].(string)
 
 	// Strings that must never appear in a response to Bob.
-	secrets := []string{alice, aliceMe["id"].(string), aDevice, aDeck, aNote, aDictNote, aCard, aReview, "alice secret", "Alice deck", "Alice phone"}
+	secrets := []string{alice, aliceMe["id"].(string), aDevice, aDeck, aNote, aDictNote, aCard, aReview, "alice secret", "Alice deck", "Alice phone",
+		aPush, "alice-endpoint"}
 
 	type attempt struct {
 		method, path string
@@ -459,7 +480,13 @@ func TestAuthorization(t *testing.T) {
 		// Bob marking a word only writes his own row: Alice's cards for it stay as they were.
 		"PUT /v1/knowledge/{id}": {{"PUT", "/v1/knowledge/" + itoa(cidian), map[string]any{"status": "known"}, 200}},
 		// Alice knows 猫; Bob doesn't, so there is nothing of his to remove.
-		"DELETE /v1/knowledge/{id}": {{"DELETE", "/v1/knowledge/" + itoa(mao), nil, 404}},
+		"DELETE /v1/knowledge/{id}":       {{"DELETE", "/v1/knowledge/" + itoa(mao), nil, 404}},
+		"GET /v1/push/key":                {{"GET", "/v1/push/key", nil, 200}},
+		"GET /v1/push/subscriptions/{id}": {{"GET", "/v1/push/subscriptions/" + aPush, nil, 404}},
+		// Bob can't take over Alice's subscription id to change her reminder.
+		"PUT /v1/push/subscriptions/{id}":       {{"PUT", "/v1/push/subscriptions/" + aPush, pushBody("https://push.example.com/bob"), 404}},
+		"DELETE /v1/push/subscriptions/{id}":    {{"DELETE", "/v1/push/subscriptions/" + aPush, nil, 404}},
+		"POST /v1/push/subscriptions/{id}/test": {{"POST", "/v1/push/subscriptions/" + aPush + "/test", nil, 404}},
 	}
 
 	// Route registry check: every user-owned route has a case.
@@ -509,6 +536,9 @@ func TestAuthorization(t *testing.T) {
 	}
 	if m := a.must(200, alice, "GET", "/v1/me", nil); m["settings"].(map[string]any)["tone_colours"] != false {
 		t.Errorf("Alice's settings changed: %v", m)
+	}
+	if sub := a.must(200, alice, "GET", "/v1/push/subscriptions/"+aPush, nil); sub["remind_at"] != "20:00" {
+		t.Errorf("Alice's reminder changed: %v", sub)
 	}
 	var logs int
 	_ = a.pool.QueryRow(context.Background(), `SELECT count(*) FROM review_logs`).Scan(&logs)

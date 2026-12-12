@@ -134,6 +134,14 @@ export interface ReviewResult {
   replayed: boolean
 }
 
+/** A device's daily reminder (GET /v1/push/subscriptions/{id}). */
+export interface PushReminder {
+  id: string
+  remind_at: string // HH:MM, local time
+  last_sent_at: string | null
+  created_at: string
+}
+
 export interface Knowledge {
   entry_id: number
   status: 'known' | 'learning' | 'unknown'

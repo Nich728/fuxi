@@ -1,8 +1,17 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { api } from '../api/client'
 import type { Me } from '../api/types'
 import { useApp } from '../app/state'
 import { Pinyin, Screen, TopBar } from '../components/ui'
+import {
+  checkReminder,
+  DEFAULT_TIME,
+  disableReminder,
+  enableReminder,
+  localReminder,
+  pushSupport,
+  type LocalReminder,
+} from '../lib/push'
 import { getTheme, setTheme, type Theme } from '../lib/theme'
 import './deck.css'
 
@@ -12,7 +21,7 @@ function hourLabel(h: number): string {
   return new Date(2000, 0, 1, h).toLocaleTimeString(undefined, { hour: 'numeric' })
 }
 
-/** Settings (PRD C1, C2, R5) and sign out (ADR-0018). */
+/** Settings (PRD C1, C2, R5, R12) and sign out (ADR-0018). */
 export function SettingsScreen() {
   const { me, setMe, toast } = useApp()
   const [saving, setSaving] = useState(false)
@@ -87,6 +96,8 @@ export function SettingsScreen() {
           </select>
         </label>
       </div>
+
+      <ReminderSettings />
 
       <h2 className="label section-label">Display</h2>
       <div className="settings-list">
@@ -175,5 +186,101 @@ export function SettingsScreen() {
         <a href="https://tatoeba.org">Tatoeba</a> (CC BY 2.0 FR). HSK 3.0 word lists, levels 7–9 shown as one band.
       </p>
     </Screen>
+  )
+}
+
+const SUPPORT_HELP = {
+  install: 'On iPhone, add Fuxi to your Home Screen first (Share, then Add to Home Screen) and turn this on from there',
+  denied: 'Notifications are blocked for Fuxi. Allow them in your browser or phone settings',
+  unsupported: "This browser can't show notifications",
+} as const
+
+/** The daily reminder on this device (PRD R12, SYSTEM_DESIGN §11.1). */
+function ReminderSettings() {
+  const { toast } = useApp()
+  const [support] = useState(pushSupport)
+  const [reminder, setReminder] = useState<LocalReminder | null>(localReminder)
+  const [busy, setBusy] = useState(false)
+
+  // The server drops a subscription the browser revoked; show what's true.
+  useEffect(() => {
+    if (localReminder()) checkReminder().then(setReminder)
+  }, [])
+
+  async function run(work: () => Promise<void>) {
+    setBusy(true)
+    try {
+      await work()
+    } catch (e) {
+      toast((e as Error).message)
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  const on = reminder !== null
+  const help = support === 'ok' ? 'On this device, when cards are due' : SUPPORT_HELP[support]
+  return (
+    <>
+      <h2 className="label section-label">Daily reminder</h2>
+      <div className="settings-list">
+        <label className="setting">
+          <span>
+            Remind me to review
+            <span className="meta setting-help">{help}</span>
+          </span>
+          <input
+            type="checkbox"
+            role="switch"
+            aria-label="Remind me to review"
+            className="switch"
+            checked={on}
+            disabled={busy || (support !== 'ok' && !on)}
+            onChange={(e) =>
+              run(async () => {
+                if (e.target.checked) {
+                  setReminder(await enableReminder(reminder?.remindAt ?? DEFAULT_TIME))
+                  toast('Reminders are on')
+                } else {
+                  await disableReminder()
+                  setReminder(null)
+                }
+              })
+            }
+          />
+        </label>
+        {on && (
+          <>
+            <label className="setting">
+              <span>Time</span>
+              <input
+                type="time"
+                className="input setting-input"
+                value={reminder.remindAt}
+                disabled={busy}
+                onChange={(e) => {
+                  const t = e.target.value
+                  if (/^\d{2}:\d{2}$/.test(t)) run(async () => setReminder(await enableReminder(t)))
+                }}
+              />
+            </label>
+            <div className="setting">
+              <span>
+                Check it works
+                <span className="meta setting-help">Sends a notification now</span>
+              </span>
+              <button
+                type="button"
+                className="btn"
+                disabled={busy}
+                onClick={() => run(async () => api.testPush(reminder.id))}
+              >
+                Send a test
+              </button>
+            </div>
+          </>
+        )}
+      </div>
+    </>
   )
 }
