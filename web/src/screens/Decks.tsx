@@ -6,6 +6,7 @@ import { PlusIcon } from '../components/Icons'
 import { Empty, ErrorState, Loading, Screen, Sheet } from '../components/ui'
 import { hskLabel, plural } from '../lib/format'
 import { useResource } from '../lib/useResource'
+import './decks.css'
 
 /** Decks (PRD L3): divided rows with today's counts. */
 export function DecksScreen() {
@@ -62,7 +63,18 @@ export function DecksScreen() {
   )
 }
 
-const LEVELS = [1, 2, 3, 4, 5, 6, 7]
+// The HSK 3.0 levels and how many words each adds (one note per word; the
+// 7–9 band is one level). The list is pinned (SYSTEM_DESIGN §5), so the
+// counts only change with it; known words are left out when adding.
+const LEVELS: { level: number; short: string; words: number }[] = [
+  { level: 1, short: '1', words: 300 },
+  { level: 2, short: '2', words: 197 },
+  { level: 3, short: '3', words: 491 },
+  { level: 4, short: '4', words: 990 },
+  { level: 5, short: '5', words: 1579 },
+  { level: 6, short: '6', words: 1777 },
+  { level: 7, short: '7–9', words: 5560 },
+]
 
 const levelName = (level: number) => hskLabel(level) ?? ''
 
@@ -107,20 +119,45 @@ function NewDeckSheet({ open, onOpenChange }: { open: boolean; onOpenChange: (o:
   return (
     <Sheet open={open} onOpenChange={onOpenChange} title="New deck">
       <form className="form" onSubmit={create}>
-        <div className="field">
-          <label className="label" htmlFor="new-deck-start">
-            Start with
-          </label>
-          <select id="new-deck-start" className="input" value={level} onChange={(e) => chooseLevel(Number(e.target.value))}>
-            <option value={0}>No words yet</option>
+        <fieldset className="field level-field">
+          <legend className="label">Start with</legend>
+          <div className="level-grid">
+            <label className="level-tile level-tile-empty">
+              <input
+                type="radio"
+                name="start"
+                className="visually-hidden"
+                checked={level === 0}
+                onChange={() => chooseLevel(0)}
+                aria-label="No words yet"
+              />
+              <span className="level-big">Empty</span>
+              <span className="level-sub">No words</span>
+            </label>
             {LEVELS.map((l) => (
-              <option key={l} value={l}>
-                The {levelName(l)} words
-              </option>
+              <label key={l.level} className="level-tile">
+                <input
+                  type="radio"
+                  name="start"
+                  className="visually-hidden"
+                  checked={level === l.level}
+                  onChange={() => chooseLevel(l.level)}
+                  aria-label={`${levelName(l.level)}, ${l.words.toLocaleString('en')} words`}
+                />
+                <span className="level-big num">
+                  <span className="level-hsk">HSK</span>
+                  {l.short}
+                </span>
+                <span className="level-sub num">{l.words.toLocaleString('en')} words</span>
+              </label>
             ))}
-          </select>
-          {level > 0 && <p className="meta">Most common words first. Words you already know are left out.</p>}
-        </div>
+          </div>
+          <p className="meta level-hint">
+            {level > 0
+              ? 'Most common words first. Words you already know are left out.'
+              : 'Add words yourself, or start from an HSK level.'}
+          </p>
+        </fieldset>
         <label className="field">
           <span className="label">Name</span>
           <input

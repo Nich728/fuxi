@@ -17,14 +17,64 @@ export function formatInterval(due: Date, from: Date): string {
   return `${years < 10 ? years.toFixed(1).replace(/\.0$/, '') : Math.round(years)}y`
 }
 
+export interface Sense {
+  /** A leading usage label, such as "bound form", "Daoism" or "old". */
+  tag?: string
+  text: string
+}
+
+export interface Senses {
+  senses: Sense[]
+  /** Measure words from CC-CEDICT's "CL:" notes, simplified only ("条"). */
+  measureWords: string[]
+}
+
+// CC-CEDICT cross-references: "條|条[tiao2]" → "条", "知道[zhi1 dao5]" → "知道".
+const XREF = /(?:[^\s|[\](),;]+\|)?([^\s|[\](),;]+)\[[^\]]*\]/gu
+const CL = /\(?CL:([^)]*)\)?/u
+const TAG = /^\(([^()]{1,30})\)\s+(?=\S)/u
+
 /**
- * A meaning for a card face: CC-CEDICT's classifier notes ("CL:本[ben3]")
- * and "variant of" pointers are dictionary apparatus, not the meaning.
+ * A card's meaning as separate senses (PRD L2), for a readable list.
+ * CC-CEDICT keeps senses apart (`definitions`); a note copied from the
+ * dictionary joins them with "; ", so when the meaning is still exactly that
+ * join, the entry's own senses are used. Otherwise (an edited note, a CSV
+ * import, or before the entry has loaded) the meaning splits on ";".
  */
-export function cardMeaning(meaning: string | undefined): string {
-  if (!meaning) return ''
-  const parts = meaning.split(/;\s*/).filter((p) => p && !/^CL:/.test(p))
-  return (parts.length ? parts : [meaning]).join('; ')
+export function meaningSenses(meaning: string | undefined, definitions?: string[]): Senses {
+  if (!meaning) return { senses: [], measureWords: [] }
+  const parts = definitions && definitions.join('; ') === meaning ? definitions : meaning.split(/;\s*/)
+  const measureWords: string[] = []
+  const senses: Sense[] = []
+  for (const part of parts) {
+    let text = part.trim()
+    const cl = CL.exec(text)
+    if (cl) {
+      for (const m of cl[1].matchAll(XREF)) if (!measureWords.includes(m[1])) measureWords.push(m[1])
+      text = text.replace(CL, '').trim()
+    }
+    text = text.replace(XREF, '$1').replace(/\s{2,}/g, ' ').trim()
+    if (!text) continue
+    const tag = TAG.exec(text)
+    senses.push(tag ? { tag: tag[1], text: text.slice(tag[0].length) } : { text })
+  }
+  // A meaning that was only a classifier note still says something.
+  if (senses.length === 0 && measureWords.length === 0) senses.push({ text: meaning })
+  return { senses, measureWords }
+}
+
+/** A sentence split around each occurrence of a word, for highlighting it. */
+export function splitOnWord(sentence: string, word: string): { text: string; word: boolean }[] {
+  if (!word) return [{ text: sentence, word: false }]
+  const out: { text: string; word: boolean }[] = []
+  let at = 0
+  for (let i = sentence.indexOf(word); i !== -1; i = sentence.indexOf(word, at)) {
+    if (i > at) out.push({ text: sentence.slice(at, i), word: false })
+    out.push({ text: word, word: true })
+    at = i + word.length
+  }
+  if (at < sentence.length) out.push({ text: sentence.slice(at), word: false })
+  return out
 }
 
 /**

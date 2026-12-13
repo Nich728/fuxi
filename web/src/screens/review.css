@@ -142,6 +142,56 @@ body:has(.review) {
   max-width: 34ch;
 }
 
+/* Senses: one per line, numbered, when a word has several (PRD L2). */
+.senses {
+  margin: 0;
+  padding: 0 0 0 1.3em;
+  list-style: decimal;
+}
+
+.senses li + li {
+  margin-top: 6px;
+}
+
+.senses li::marker {
+  font-family: var(--font-ui);
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--ink-soft);
+}
+
+/* A recall prompt with several senses steps down from the single-line size. */
+.recall-prompt.senses {
+  font-size: 20px;
+  line-height: 1.4;
+  max-width: 30ch;
+}
+
+/* Usage labels ("bound form", "old"): quieter than the meaning itself. */
+.sense-tag {
+  margin-right: 0.45em;
+  font-family: var(--font-ui);
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  color: var(--ink-soft);
+}
+
+.senses-more {
+  margin-top: 8px;
+  min-height: 32px;
+}
+
+.senses-mw {
+  margin: 8px 0 0;
+}
+
+.senses-mw .hanzi {
+  margin-left: 4px;
+  font-size: 15px;
+  color: var(--ink-mid);
+}
+
 .example {
   margin: 18px 0 0;
 }
@@ -150,6 +200,13 @@ body:has(.review) {
   margin: 0 0 2px;
   font-size: 18px;
   font-weight: 400;
+}
+
+/* The word under review, in the signal colour. */
+.example-word {
+  background: none;
+  color: var(--jade);
+  font-weight: 600;
 }
 
 .example-en {

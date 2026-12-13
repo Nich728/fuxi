@@ -109,6 +109,46 @@ describe('ReviewScreen', () => {
     expect(ids.size).toBe(1)
   })
 
+  it('lists the senses, tucks long entries away, and marks the word in its example', async () => {
+    const definitions = [
+      'road; path',
+      'CL:條|条[tiao2],股[gu3]',
+      '(bound form) way; reason; principle',
+      '(Daoism) the Way; the Dao',
+      'to say',
+      '(old) circuit (administrative division)',
+    ]
+    const dao = { ...card('c1', '道'), entry_id: 5, fields: { hanzi: '道', pinyin: 'dào', meaning: definitions.join('; ') } }
+    fakeApi({
+      'GET /study/queue': () => queueOf(dao),
+      'GET /decks': () => ({ decks: [deck] }),
+      'GET /dict/entries/5': () => ({
+        id: 5,
+        simplified: '道',
+        traditional: '道',
+        pinyin: 'dào',
+        pinyin_numbered: 'dao4',
+        definitions,
+        hsk_level: 4,
+        examples: [{ id: 1, source: 'tatoeba', zh: '他们分道而行。', en: 'They went their separate ways.', max_hsk: 4 }],
+      }),
+    })
+    const user = userEvent.setup()
+    renderAt('/review', <ReviewScreen />)
+    await user.click(await screen.findByRole('button', { name: 'Show answer' }))
+
+    // Five senses: the first three, then a button for the other two.
+    const items = await screen.findAllByRole('listitem')
+    expect(items.map((li) => li.textContent)).toEqual(['road; path', 'bound formway; reason; principle', 'Daoismthe Way; the Dao'])
+    await user.click(screen.getByRole('button', { name: '2 more meanings' }))
+    expect(screen.getAllByRole('listitem')).toHaveLength(5)
+    expect(screen.getByText('Measure words')).toBeInTheDocument()
+    expect(screen.getByText('条、股')).toBeInTheDocument()
+
+    const word = screen.getByText('道', { selector: 'mark' })
+    expect(word.closest('blockquote')).toHaveTextContent('他们分道而行。')
+  })
+
   it('says when nothing is due', async () => {
     fakeApi({
       'GET /study/queue': () => queueOf(),

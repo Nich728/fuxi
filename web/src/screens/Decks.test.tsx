@@ -22,10 +22,10 @@ describe('New deck from an HSK level (PRD L6)', () => {
     const { history } = renderAt('/decks', <DecksScreen />)
 
     await user.click(await screen.findByRole('button', { name: /New deck/ }))
-    await user.selectOptions(screen.getByLabelText('Start with'), 'The HSK 2 words')
+    await user.click(screen.getByRole('radio', { name: /^HSK 2,/ }))
     // The name follows the level until the user types their own.
     expect(screen.getByLabelText('Name')).toHaveValue('HSK 2')
-    await user.selectOptions(screen.getByLabelText('Start with'), 'The HSK 7–9 words')
+    await user.click(screen.getByRole('radio', { name: /^HSK 7–9,/ }))
     expect(screen.getByLabelText('Name')).toHaveValue('HSK 7–9')
     await user.click(screen.getByRole('button', { name: 'Create deck' }))
 
@@ -43,8 +43,25 @@ describe('New deck from an HSK level (PRD L6)', () => {
     renderAt('/decks', <DecksScreen />)
     await user.click(await screen.findByRole('button', { name: /New deck/ }))
     await user.type(screen.getByLabelText('Name'), 'Class words')
-    await user.selectOptions(screen.getByLabelText('Start with'), 'The HSK 1 words')
+    await user.click(screen.getByRole('radio', { name: /^HSK 1,/ }))
     expect(screen.getByLabelText('Name')).toHaveValue('Class words')
+  })
+
+  it('offers an empty deck and each level as one group, empty by default', async () => {
+    fakeApi({ 'GET /decks': () => ({ decks: [] }), 'GET /study/summary': () => summary })
+    const user = userEvent.setup()
+    renderAt('/decks', <DecksScreen />)
+    await user.click(await screen.findByRole('button', { name: /New deck/ }))
+    const group = screen.getByRole('group', { name: 'Start with' })
+    expect(group).toBeInTheDocument()
+    expect(screen.getAllByRole('radio')).toHaveLength(8)
+    expect(screen.getByRole('radio', { name: 'No words yet' })).toBeChecked()
+    expect(screen.getByRole('radio', { name: 'HSK 7–9, 5,560 words' })).not.toBeChecked()
+    // Choosing an empty deck again clears the level's name.
+    await user.click(screen.getByRole('radio', { name: /^HSK 3,/ }))
+    expect(screen.getByLabelText('Name')).toHaveValue('HSK 3')
+    await user.click(screen.getByRole('radio', { name: 'No words yet' }))
+    expect(screen.getByLabelText('Name')).toHaveValue('')
   })
 })
 
