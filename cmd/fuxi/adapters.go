@@ -6,6 +6,11 @@ import (
 	"strings"
 
 	"github.com/Nich728/fuxi/internal/dictionary"
+	"github.com/Nich728/fuxi/internal/identity"
+	"github.com/Nich728/fuxi/internal/platform/clock"
+	"github.com/Nich728/fuxi/internal/platform/config"
+	"github.com/Nich728/fuxi/internal/platform/principal"
+	"github.com/Nich728/fuxi/internal/reminders"
 	"github.com/Nich728/fuxi/internal/study"
 )
 
@@ -50,4 +55,30 @@ func (d studyDictionary) LevelWords(ctx context.Context, level int) ([]study.Dic
 
 func toStudyEntry(e dictionary.Entry) study.DictEntry {
 	return study.DictEntry{ID: e.ID, Hanzi: e.Simplified, Pinyin: e.Pinyin, Meaning: strings.Join(e.Definitions, "; ")}
+}
+
+// reminderStudy gives internal/reminders what's left to study today, from
+// the home screen's summary (SYSTEM_DESIGN §6.6).
+type reminderStudy struct{ svc *study.Service }
+
+func (s reminderStudy) Today(ctx context.Context, p principal.Principal) (reminders.Today, error) {
+	sum, err := s.svc.Summary(ctx, p)
+	if err != nil {
+		return reminders.Today{}, err
+	}
+	t := reminders.Today{Due: sum.DueCount, New: sum.NewCount}
+	if n := len(sum.Days); n > 0 {
+		t.ReviewedToday = sum.Days[n-1].Reviews
+	}
+	return t, nil
+}
+
+// newReminders returns the reminders service; with no VAPID keys it is off.
+// sender replaces Web Push in tests; nil means the real one.
+func newReminders(pool reminders.DB, clk clock.Clock, ids *identity.Service, studySvc *study.Service,
+	push config.Push, sender reminders.Sender) *reminders.Service {
+	if sender == nil && push.Enabled() {
+		sender = reminders.WebPush{PublicKey: push.PublicKey, PrivateKey: push.PrivateKey, Subject: push.Subject}
+	}
+	return reminders.NewService(pool, clk, ids, reminderStudy{studySvc}, sender, push.PublicKey)
 }

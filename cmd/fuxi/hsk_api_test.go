@@ -4,6 +4,9 @@ import (
 	"context"
 	"fmt"
 	"testing"
+
+	"github.com/Nich728/fuxi/internal/jobs"
+	"github.com/Nich728/fuxi/internal/platform/config"
 )
 
 // Decks started from an HSK level (SYSTEM_DESIGN §6.8, PRD L6).
@@ -49,7 +52,7 @@ func TestHSKDeck(t *testing.T) {
 	a.must(422, me, "POST", path, map[string]any{"level": 1})
 	a.must(404, me, "POST", "/v1/decks/"+newID()+"/hsk", map[string]any{"import_id": newID(), "level": 1})
 
-	if ran, err := newWorker(a.pool, a.clock, a.log).RunOnce(context.Background()); !ran || err != nil {
+	if ran, err := a.worker().RunOnce(context.Background()); !ran || err != nil {
 		t.Fatalf("worker ran=%v err=%v", ran, err)
 	}
 	s := a.must(200, me, "GET", fmt.Sprintf("/v1/jobs/%d", int64(job)), nil)
@@ -88,11 +91,17 @@ func TestHSKDeck(t *testing.T) {
 
 	// Running the same import again adds nothing.
 	job2 := a.must(202, me, "POST", path, map[string]any{"import_id": newID(), "level": 1})["job_id"].(float64)
-	if ran, err := newWorker(a.pool, a.clock, a.log).RunOnce(context.Background()); !ran || err != nil {
+	if ran, err := a.worker().RunOnce(context.Background()); !ran || err != nil {
 		t.Fatalf("worker ran=%v err=%v", ran, err)
 	}
 	res = a.must(200, me, "GET", fmt.Sprintf("/v1/jobs/%d", int64(job2)), nil)["result"].(map[string]any)
 	if res["imported"] != 0.0 || res["skipped"] != 3.0 || res["known"] != 1.0 {
 		t.Fatalf("second import = %v", res)
 	}
+}
+
+// worker returns the job worker with reminders off.
+func (a *testAPI) worker() *jobs.Worker {
+	w, _ := newWorker(a.pool, a.clock, a.log, config.Push{}, nil)
+	return w
 }

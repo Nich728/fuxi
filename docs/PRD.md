@@ -5,7 +5,7 @@
 | **Product** | Fuxi (复习, *fùxí*, "to review") |
 | **Owner** | Nicholas Setiono |
 | **Status** | v1.9, all open questions decided |
-| **Last updated** | 5 December 2026 |
+| **Last updated** | 12 December 2026 |
 | **Companion doc** | [`SYSTEM_DESIGN.md`](./SYSTEM_DESIGN.md) |
 
 ---
@@ -152,6 +152,7 @@ Priority: **P0** = MVP must-have, **P1** = v1, **P2** = later.
 | R9 | I can rebuild a real sentence from its shuffled words, to practise word order and grammar patterns. | P1 |
 | R10 | After an exercise, the app suggests a rating from my answer (Again if wrong), and I confirm it or pick another. | P1 |
 | R11 | Harder exercises unlock as I learn a word: tones, cloze and sentence order once I recognise it, translation and my own sentence once I've known it for a few weeks. My daily sessions don't get much longer. | P1 |
+| R12 | I get a notification at a time I choose each day when I have cards to review, so I don't forget. Tapping it starts the review. | P1 |
 
 ### Offline and sync
 | ID | Story | Priority |
@@ -266,6 +267,7 @@ Skipping is allowed at step 2 or 3. You then pick a level by hand, and the app r
 - **FR-R-1** Scheduling uses FSRS with a default target retention of 90%, adjustable per deck from 80% to 97%.
 - **FR-R-2** Every review is stored permanently. A card's schedule can always be recomputed from its review history.
 - **FR-R-3** Submitting the same review twice (for example, on a network retry) records it once.
+- **FR-R-4** The daily reminder is set per device with a local time (default 20:00). It is sent at most once a day per device, only when reviews are due or new words remain and nothing has been studied yet, and never more than two hours late. On iPhone it needs the app added to the Home Screen (ADR-0022).
 
 ### 8.6 Offline and sync
 - **FR-S-1** Reviews and note edits made offline are kept in a local queue and sent when the device is back online.
@@ -313,11 +315,11 @@ Measured on the owner's own usage, since that's the real test.
 | Release | Milestones | Contents |
 |---|---|---|
 | **MVP** | M0–M3 | Accounts, dictionary and search, decks, notes and cards, FSRS reviews, CSV import, "I already know this", minimal installable web client, deployed. Online-only. |
-| **v0.9** | M3.5 | Decks started from an HSK level; exercises checked by the app: typed recall, tones, cloze, sentence order; suggested ratings; card types per deck; exercises unlock as a word matures. |
+| **v0.9** | M3.5 | Decks started from an HSK level; daily review reminders; exercises checked by the app: typed recall, tones, cloze, sentence order; suggested ratings; card types per deck; exercises unlock as a word matures. |
 | **v1.0** | M4 | Vocabulary check and learner level; AI tutor: prompt bar, streaming answers, word chips, paste-and-extract, Inbox, "Ask about this"; decks about a topic; AI-checked translation and "use it" exercises. |
 | **v1.1** | M5 | Offline-first sync across devices. |
 | **v1.2** | M6–M7 | Stats, forecast, personalised FSRS, observability, load tests, write-up. |
-| **Later** | — | Auto-capture, pinyin checker, text-to-speech audio, stroke order, Discord reminder, simplified / traditional toggle. |
+| **Later** | — | Auto-capture, pinyin checker, text-to-speech audio, stroke order, simplified / traditional toggle. |
 
 ## 12. Risks
 

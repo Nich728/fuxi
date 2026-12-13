@@ -102,6 +102,21 @@ After this, merging to `main` releases: when CI passes, the **Deploy** workflow 
 
 A failed deploy shows as a red run in the Actions tab, and GitHub emails you. The code is back on the previous commit by then; if the release had a migration, the script says so, and the backup it took first is the way back (`task prod:restore`).
 
+## 5. Daily reminders (once)
+
+Reminders are Web Push notifications (ADR-0022). They stay off until the server has a key pair.
+
+1. **Make the keys** on the VM, in `~/fuxi`: `task prod:fuxi -- vapid`. It prints two lines.
+2. **Add them to `deploy/production/.env`**, with your site's address as the subject:
+   ```
+   FUXI_VAPID_PUBLIC_KEY=…
+   FUXI_VAPID_PRIVATE_KEY=…
+   FUXI_VAPID_SUBJECT=https://fuxi.<domain>
+   ```
+   The private key is secret. Make the pair once: new keys turn off every device's reminders until it's switched on again.
+3. **Restart:** `task prod:up`. The worker log says `reminders due` when it sends; with no keys it says `reminders off`.
+4. **On each device,** open Settings → Daily reminder, turn it on, allow notifications and pick a time. **Send a test** checks it end to end. On an iPhone, add Fuxi to the Home Screen first (Share → Add to Home Screen) and turn it on from there.
+
 ## Day to day
 
 | Task | Command |

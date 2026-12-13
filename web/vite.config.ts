@@ -37,6 +37,8 @@ export default defineConfig({
         // The app shell works offline; API data does not until M5.
         globPatterns: ['**/*.{js,css,html,png,webmanifest}'],
         navigateFallback: '/index.html',
+        // Shows the daily reminder (public/push-sw.js, ADR-0022).
+        importScripts: ['push-sw.js'],
         // Never answer these from the cache: the API, Cloudflare Access's own
         // pages, and /sign-in, which must reach the network so Access can
         // renew an expired session (src/api/client.ts).

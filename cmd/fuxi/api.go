@@ -22,6 +22,7 @@ import (
 	"github.com/Nich728/fuxi/internal/platform/config"
 	"github.com/Nich728/fuxi/internal/platform/db"
 	"github.com/Nich728/fuxi/internal/platform/httpx"
+	"github.com/Nich728/fuxi/internal/reminders"
 	"github.com/Nich728/fuxi/internal/scheduling"
 	"github.com/Nich728/fuxi/internal/study"
 )
@@ -53,7 +54,7 @@ func runAPI(ctx context.Context, cfg config.Config, log *slog.Logger) error {
 	srv := &http.Server{
 		Addr: cfg.HTTPAddr,
 		Handler: newRouter(routerDeps{
-			pool: pool, log: log, auth: auth, clock: clk, ownerEmail: cfg.Auth.OwnerEmail, web: web,
+			pool: pool, log: log, auth: auth, clock: clk, ownerEmail: cfg.Auth.OwnerEmail, web: web, push: cfg.Push,
 		}),
 		ReadHeaderTimeout: 5 * time.Second,
 	}
@@ -97,6 +98,8 @@ type routerDeps struct {
 	clock      clock.Clock
 	ownerEmail string
 	web        fs.FS // the built PWA, served at / (nil: none)
+	push       config.Push
+	sender     reminders.Sender // replaces Web Push in tests (nil: the real one)
 }
 
 // newRouter wires every module's routes (SYSTEM_DESIGN §10).
@@ -108,6 +111,7 @@ func newRouter(d routerDeps) http.Handler {
 	studySvc := study.NewService(pool, clk, studyDictionary{dictSvc}, ids, scheduling.NewStore(pool))
 	learnerSvc := learner.NewService(pool, clk, studySvc)
 	studySvc.UseKnownWords(learnerSvc)
+	remindersSvc := newReminders(pool, clk, ids, studySvc, d.push, d.sender)
 
 	r := chi.NewRouter()
 	r.Use(middleware.RequestID)
@@ -130,6 +134,7 @@ func newRouter(d routerDeps) http.Handler {
 			study.NewHandler(studySvc, log.With("module", "study")).Routes(r)
 			jobs.NewHTTPHandler(pool, log.With("module", "jobs")).Routes(r)
 			learner.NewHandler(learnerSvc, log.With("module", "learner")).Routes(r)
+			reminders.NewHandler(remindersSvc, log.With("module", "reminders")).Routes(r)
 		})
 	})
 

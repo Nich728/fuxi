@@ -55,6 +55,10 @@ tasks:
       - curl -fsS http://localhost:8080/healthz
       - curl -fsS http://localhost:8080/readyz
 
+  vapid:
+    desc: Print a new VAPID key pair for push reminders (ADR-0022); on the VM use task prod:fuxi -- vapid
+    cmds: [go run ./cmd/fuxi vapid]
+
   build:
     desc: Build the fuxi binary into bin/
     cmds:

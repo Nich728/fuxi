@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"strings"
 	"time"
 )
 
@@ -23,6 +24,32 @@ type Config struct {
 	// WebDir is the built PWA (web/dist) that API mode serves at /. Empty
 	// means the API serves no client; in development Vite serves it instead.
 	WebDir string
+	// Push holds the VAPID keys for review reminders (ADR-0022). Without
+	// them reminders are off.
+	Push Push
+}
+
+// Push configures Web Push for the daily reminder (SYSTEM_DESIGN §11.1).
+type Push struct {
+	// PublicKey and PrivateKey are a VAPID key pair (base64url), from `fuxi vapid`.
+	PublicKey  string
+	PrivateKey string
+	// Subject tells push services who to contact: an https:// URL or a mailto: address.
+	Subject string
+}
+
+// Enabled reports whether reminders can be sent.
+func (p Push) Enabled() bool { return p.PublicKey != "" }
+
+// Validate reports a half-configured key pair.
+func (p Push) Validate() error {
+	if (p.PublicKey == "") != (p.PrivateKey == "") {
+		return errors.New("set both FUXI_VAPID_PUBLIC_KEY and FUXI_VAPID_PRIVATE_KEY, or neither")
+	}
+	if p.Enabled() && !strings.HasPrefix(p.Subject, "https://") && !strings.HasPrefix(p.Subject, "mailto:") {
+		return errors.New("FUXI_VAPID_SUBJECT must be an https:// URL or a mailto: address when reminders are on")
+	}
+	return nil
 }
 
 // Auth modes.
@@ -67,6 +94,11 @@ func Load() (Config, error) {
 		LogLevel:        getenv("FUXI_LOG_LEVEL", "info"),
 		ShutdownTimeout: 15 * time.Second,
 		WebDir:          os.Getenv("FUXI_WEB_DIR"),
+		Push: Push{
+			PublicKey:  os.Getenv("FUXI_VAPID_PUBLIC_KEY"),
+			PrivateKey: os.Getenv("FUXI_VAPID_PRIVATE_KEY"),
+			Subject:    os.Getenv("FUXI_VAPID_SUBJECT"),
+		},
 		Auth: Auth{
 			Mode:             getenv("FUXI_AUTH", AuthCloudflare),
 			AccessTeamDomain: os.Getenv("FUXI_ACCESS_TEAM_DOMAIN"),
@@ -81,6 +113,9 @@ func Load() (Config, error) {
 			return Config{}, fmt.Errorf("FUXI_SHUTDOWN_TIMEOUT: %w", err)
 		}
 		c.ShutdownTimeout = d
+	}
+	if err := c.Push.Validate(); err != nil {
+		return Config{}, err
 	}
 	if c.DatabaseURL == "" {
 		return Config{}, errors.New("FUXI_DATABASE_URL is required")

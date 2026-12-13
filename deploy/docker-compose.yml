@@ -16,6 +16,10 @@ x-app: &app
     # X-Fuxi-Dev-Email header. Production uses Cloudflare Access (ADR-0018).
     FUXI_AUTH: ${FUXI_AUTH:-dev}
     FUXI_DEV_EMAIL: ${FUXI_DEV_EMAIL:-dev@fuxi.localhost}
+    # Daily reminders (ADR-0022): off unless set, e.g. from `task vapid`.
+    FUXI_VAPID_PUBLIC_KEY: ${FUXI_VAPID_PUBLIC_KEY:-}
+    FUXI_VAPID_PRIVATE_KEY: ${FUXI_VAPID_PRIVATE_KEY:-}
+    FUXI_VAPID_SUBJECT: ${FUXI_VAPID_SUBJECT:-https://fuxi.localhost}
 
 services:
   postgres:

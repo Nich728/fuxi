@@ -123,6 +123,18 @@ type Note struct {
 	CreatedAt  time.Time
 }
 
+type PushSubscription struct {
+	ID         uuid.UUID
+	UserID     uuid.UUID
+	Endpoint   string
+	P256dh     string
+	Auth       string
+	RemindAt   int16
+	LastSentAt *time.Time
+	CreatedAt  time.Time
+	UpdatedAt  time.Time
+}
+
 type ReviewLog struct {
 	ID         uuid.UUID
 	UserID     uuid.UUID
