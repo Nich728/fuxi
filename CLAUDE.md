@@ -30,6 +30,7 @@ The owner develops on **Windows**. Use Task, not make (ADR-0017).
 | `task web:dev` | The web client with hot reload on :5173 (proxies `/v1` to the API on :8080) |
 | `task web:check` | Web lint (oxlint), tests (Vitest), production build and the 150 KB gzipped first-load budget |
 | `task prod:init` / `task prod:up` / `task prod:import` | Production stack in `deploy/production` (ADR-0020, `docs/DEPLOY.md`); settings in the never-committed `deploy/production/.env`. Also `prod:logs`, `prod:health`, `prod:backup`, `prod:restore`, `prod:down` |
+| `task vapid` | Print a VAPID key pair for push reminders (on the VM: `task prod:fuxi -- vapid`) |
 | `task data:download` / `task data:import` | Fetch the datasets into `FUXI_DATA_DIR` (set to `D:/fuxi-data` on the owner's PC) and import them |
 
 The local Postgres from Compose is on host port **5433**; the owner has a separate PostgreSQL 17 service on 5432.
@@ -47,7 +48,7 @@ The local Postgres from Compose is on host port **5433**; the owner has a separa
 
 ## Layout
 
-`cmd/fuxi` (the binary, router wiring, API tests) · `internal/platform` (config, clock, db, hlc, httpx, logging, migrate, principal, testdb) · `internal/dictionary` (+ `pinyin`, generated `dictdb`) · `internal/identity` · `internal/study` · `internal/scheduling` · `internal/jobs` · `internal/learner` (each with a generated `…db` package) · `db/migrations` (embedded goose SQL) · `db/queries` (sqlc) · `deploy/` (Dockerfile, Compose) · `web/` (PWA, from M3) · `docs/`.
+`cmd/fuxi` (the binary, router wiring, API tests) · `internal/platform` (config, clock, db, hlc, httpx, logging, migrate, principal, testdb) · `internal/dictionary` (+ `pinyin`, generated `dictdb`) · `internal/identity` · `internal/study` · `internal/scheduling` · `internal/jobs` · `internal/learner` · `internal/reminders` (daily Web Push reminder, ADR-0022) (each with a generated `…db` package) · `db/migrations` (embedded goose SQL) · `db/queries` (sqlc) · `deploy/` (Dockerfile, Compose) · `web/` (PWA, from M3) · `docs/`.
 
 Integration tests call `testdb.Start(t, true)` for a migrated throwaway Postgres. Bulk imports use pgx `CopyFrom` into temp staging tables; read queries go through sqlc.
 

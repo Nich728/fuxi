@@ -105,6 +105,19 @@ func (s *Service) Me(ctx context.Context, userID uuid.UUID) (User, error) {
 	return toUser(u), nil
 }
 
+// Principal returns the user as other modules see them (timezone, study
+// day), for work that runs outside a request, such as reminders.
+func (s *Service) Principal(ctx context.Context, userID uuid.UUID) (principal.Principal, error) {
+	u, err := s.q.GetUser(ctx, userID)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return principal.Principal{}, ErrNotFound
+	}
+	if err != nil {
+		return principal.Principal{}, fmt.Errorf("load user: %w", err)
+	}
+	return toPrincipal(u), nil
+}
+
 func toUser(u identitydb.User) User {
 	return User{
 		ID: u.ID, Email: u.Email, Role: u.Role, Timezone: u.Timezone,

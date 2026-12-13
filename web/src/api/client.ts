@@ -7,6 +7,7 @@ import type {
   Knowledge,
   Me,
   Note,
+  PushReminder,
   Queue,
   Rating,
   ReviewResult,
@@ -128,4 +129,16 @@ export const api = {
   markKnown: (entryId: number) =>
     request<{ knowledge: Knowledge; cards_suspended: number }>('PUT', `/knowledge/${entryId}`, { status: 'known' }),
   unmarkKnown: (entryId: number) => request<{ cards_restored: number }>('DELETE', `/knowledge/${entryId}`),
+
+  /** The daily reminder (SYSTEM_DESIGN §11.1). The key is 503 when the server has reminders off. */
+  pushKey: () => get<{ public_key: string }>('/push/key').then((r) => r.public_key),
+  pushSubscription: (id: string) => get<PushReminder>(`/push/subscriptions/${id}`),
+  savePushSubscription: (id: string, sub: PushSubscriptionJSON, remindAt: string) =>
+    request<PushReminder>('PUT', `/push/subscriptions/${id}`, {
+      endpoint: sub.endpoint,
+      keys: sub.keys,
+      remind_at: remindAt,
+    }),
+  deletePushSubscription: (id: string) => request<void>('DELETE', `/push/subscriptions/${id}`),
+  testPush: (id: string) => request<void>('POST', `/push/subscriptions/${id}/test`),
 }

@@ -7,6 +7,7 @@
 //	fuxi migrate status   list migrations
 //	fuxi import ...       load CC-CEDICT, the HSK list or Tatoeba (§5)
 //	fuxi healthcheck      exit 0 if the local API is ready (Docker probe)
+//	fuxi vapid            print a new VAPID key pair for reminders (ADR-0022)
 //	fuxi version          print the build version
 package main
 
@@ -22,6 +23,7 @@ import (
 
 	"github.com/Nich728/fuxi/internal/platform/config"
 	"github.com/Nich728/fuxi/internal/platform/logging"
+	"github.com/Nich728/fuxi/internal/reminders"
 )
 
 // version is set at build time with -ldflags "-X main.version=...".
@@ -35,6 +37,7 @@ commands:
   migrate up|down|status
   import cedict|hsk|tatoeba <files>   load open datasets
   healthcheck         exit 0 if the local API is ready (for Docker)
+  vapid               print a new key pair for push reminders
   version             print the version
 `
 
@@ -70,6 +73,14 @@ func run(args []string) error {
 	switch args[0] {
 	case "version":
 		fmt.Println(version)
+		return nil
+	case "vapid":
+		// Needs no database: run once, then put the keys in .env.
+		private, public, err := reminders.GenerateKeys()
+		if err != nil {
+			return err
+		}
+		fmt.Printf("FUXI_VAPID_PUBLIC_KEY=%s\nFUXI_VAPID_PRIVATE_KEY=%s\n", public, private)
 		return nil
 	case "healthcheck":
 		// Used by Docker: the distroless image has no shell or curl.

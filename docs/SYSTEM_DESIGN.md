@@ -3,7 +3,7 @@
 | | |
 |---|---|
 | **Status** | v2.2, for review |
-| **Last updated** | 6 December 2026 |
+| **Last updated** | 12 December 2026 |
 | **Companion doc** | [`PRD.md`](./PRD.md) |
 
 This document describes *how* Fuxi is built. The PRD describes *what* it does and *why*. Section numbers here are referenced from code comments and ADRs, so keep them stable when editing.
@@ -442,6 +442,25 @@ CREATE TABLE jobs (
     finished_at   timestamptz
 );
 CREATE INDEX jobs_ready_idx ON jobs (run_at) WHERE status = 'queued';
+```
+
+### 4.8 Reminders
+
+Owned by `internal/reminders` (§11.1, ADR-0022). One row per browser that turned the daily reminder on.
+
+```sql
+CREATE TABLE push_subscriptions (
+    id            uuid PRIMARY KEY,                 -- client-generated UUIDv7, kept on the device
+    user_id       uuid NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    endpoint      text NOT NULL,                    -- the browser's push service URL
+    p256dh        text NOT NULL,                    -- the browser's public key
+    auth          text NOT NULL,                    -- the browser's auth secret
+    remind_at     smallint NOT NULL,                -- minutes after local midnight, 0–1439
+    last_sent_at  timestamptz,
+    created_at    timestamptz NOT NULL,
+    updated_at    timestamptz NOT NULL,
+    UNIQUE (user_id, endpoint)
+);
 ```
 
 ## 5. Content pipeline
@@ -891,6 +910,7 @@ Base path `/v1`. JSON; errors use RFC 9457 `application/problem+json`. Cursor pa
 | Sync | `POST /sync/push` · `GET /sync/pull?since=` · `GET /sync/snapshot` |
 | Placement & level | See §9.8; `word_knowledge` endpoints from M3 |
 | Web client | Everything outside `/v1`, `/healthz` and `/readyz` is the PWA, served by API mode from `FUXI_WEB_DIR` on the same origin, so one Access application covers app and API. Hashed assets are cached for a year; `index.html`, the service worker and the manifest are revalidated on every load |
+| Reminders | `GET /push/key` (the VAPID public key; 503 when reminders are off) · `GET /push/subscriptions/{id}` · `PUT /push/subscriptions/{id} {endpoint, keys, remind_at}` · `DELETE /push/subscriptions/{id}` · `POST /push/subscriptions/{id}/test` (§11.1) |
 | Stats | `GET /stats/summary` · `GET /stats/forecast?days=30` |
 | Ops | `GET /healthz` · `GET /readyz` · `GET /metrics` (internal) |
 
@@ -908,6 +928,7 @@ Base path `/v1`. JSON; errors use RFC 9457 `application/problem+json`. Cursor pa
 | `ai_cache.expire` | Nightly | Deletes expired rows |
 | `learner.recompute` | Nightly, and after each check | §9.7 |
 | `placement.abandon` | Hourly | Marks checks idle for 24 hours as abandoned (a result is still produced from the screens answered) |
+| `reminders.send` | The reminder scheduler, each minute | §11.1 |
 
 **Worker loop:**
 ```sql
@@ -922,6 +943,17 @@ WHERE id = (
 RETURNING *;
 ```
 On failure: `run_at = now() + backoff(attempts)`, with exponential backoff and jitter. After `max_attempts` the job becomes `dead`. A reaper requeues `running` jobs whose `locked_until` has passed (the worker crashed). Handlers must be idempotent.
+
+### 11.1 Daily reminders
+
+The daily review reminder is a Web Push notification (ADR-0022, PRD R12).
+
+1. **Turning it on (client).** Settings → Daily reminder asks for notification permission (only from a tap, which iOS requires), subscribes with `PushManager` using the key from `GET /push/key`, and saves the subscription with the chosen local time under a UUIDv7 kept on the device: `PUT /push/subscriptions/{id}`. Saving again changes the time; the same browser under a new id replaces its old row. Turning it off unsubscribes and deletes the row.
+2. **Scheduling (worker).** Beside the job loop, the worker calls `Tick` once a minute. For each subscription it loads the user's timezone through identity and checks whether now is within two hours after the reminder time (a window that may run past midnight). If so it enqueues `reminders.send` with `dedupe_key = reminders.send:{subscription}:{local date}`, so every later tick that day, and a second worker, add nothing.
+3. **Sending (job).** The job loads the subscription scoped to its user and the home-screen summary (§6.6). It sends when reviews are due, or when new words remain and nothing has been studied today; otherwise it records `nothing due`. The message says what's left ("33 cards due today", "13 reviews and 20 new words, about 9 minutes."), opens `/review` when tapped, and uses the tag `fuxi-reminder` so a newer reminder replaces an older one. The push service keeps it for at most six hours if the device is off.
+4. **Gone subscriptions.** A 404 or 410 from the push service deletes the row; other errors retry with the queue's backoff (three attempts).
+
+Settings: `FUXI_VAPID_PUBLIC_KEY`, `FUXI_VAPID_PRIVATE_KEY` (secret) and `FUXI_VAPID_SUBJECT` (an `https://` URL or `mailto:` contact for push services), from `fuxi vapid`. Without them reminders are off.
 
 ## 12. Cross-cutting concerns
 
@@ -971,7 +1003,7 @@ On failure: `run_at = now() + backoff(attempts)`, with exponential backoff and j
 - **Production (ADR-0020):** `deploy/production/compose.yml` on one machine: postgres, migrate, api, worker, backup and cloudflared, started with `task prod:up`. The first deploy ran on the owner's PC; the long-term home is an Oracle Cloud Always Free Arm VM (Ampere A1). The step-by-step guide is [`docs/DEPLOY.md`](./DEPLOY.md).
 - **Network:** a Cloudflare Tunnel connects out from `cloudflared` to Cloudflare, and the public hostname `fuxi.<domain>` forwards to `http://api:8080` on the Compose network. No port is published publicly; the API's port is bound to loopback for checks on the machine. The API still verifies every Access token (§12.1).
 - **Release (ADR-0021):** merging to `main` releases. When CI passes on `main`, the `Deploy` workflow connects to the VM over SSH with a deploy key that can only run `deploy/production/autodeploy.sh`: it takes a backup, fast-forwards to the tested commit, runs `task prod:up` and checks health, going back to the previous commit if the new one isn't healthy. By hand it's `task prod:deploy`, or `git pull` and `task prod:up`. Compose rebuilds the image, runs `fuxi migrate up` as a one-shot service, and starts the API and worker only after it succeeds; a few seconds of downtime are accepted.
-- **Settings and secrets:** `deploy/production/.env`, never committed (`.env.example` lists every setting). Secrets are the tunnel token, the database password (hex, generated by `task prod:init`) and, from M4, AI provider keys. `FUXI_ACCESS_TEAM_DOMAIN` and `FUXI_ACCESS_AUD` are public identifiers kept there because they are deployment-specific; the signing keys are fetched from Cloudflare.
+- **Settings and secrets:** `deploy/production/.env`, never committed (`.env.example` lists every setting). Secrets are the tunnel token, the database password (hex, generated by `task prod:init`), the VAPID private key for reminders (§11.1) and, from M4, AI provider keys. `FUXI_ACCESS_TEAM_DOMAIN` and `FUXI_ACCESS_AUD` are public identifiers kept there because they are deployment-specific; the signing keys are fetched from Cloudflare.
 - **Datasets:** `task prod:import` runs the importers (§5) against the production database from a one-off container with the downloaded files mounted read-only.
 - **Backups:** the `backup` service takes a compressed `pg_dump` at start-up and then daily, keeping 14 days, in `deploy/production/backups/`. Dumps must also be copied off the machine. `task prod:restore` restores one in a single transaction; a restore is tested once per milestone (first done on 28 November 2026: 125,412 entries and 89,289 sentences restored).
 
@@ -985,7 +1017,7 @@ Assumes about 8–10 hours per week.
 | M1 | Content & search | 2 | CC-CEDICT / Tatoeba / HSK importers, pinyin utils, search API | "ma" → 妈 / 马 / 吗; re-import is a no-op |
 | M2 | Study core | 2 | Sign-in (Cloudflare Access, ADR-0018), devices, decks, notes, cards, FSRS wrapper, reviews, due queue, study day, CSV import job | Full review session via API; replay test passes |
 | M3 | Daily-usable client | 2 | Installable PWA: login, search, add, review, decks; `word_knowledge` + "I already know this"; first deploy | Owner studies with it daily |
-| M3.5 | Practice | 2.5 | Decks started from an HSK level (§6.8); exercises checked by the app (§6.7): typed answers on recall cards, tones, cloze and sentence-order cards, sentence selection from Tatoeba, gated introduction, suggested ratings, `review_logs.exercise`, card types per deck | A word moves from recognition to cloze and order as it matures; every exercise review stores its answer |
+| M3.5 | Practice | 2.5 | Decks started from an HSK level (§6.8); daily review reminders (§11.1); exercises checked by the app (§6.7): typed answers on recall cards, tones, cloze and sentence-order cards, sentence selection from Tatoeba, gated introduction, suggested ratings, `review_logs.exercise`, card types per deck | A word moves from recognition to cloze and order as it matures; every exercise review stores its answer |
 | M4 | Vocabulary check + AI tutor | 4.5 | Pseudo-word bank, tap-grid check, scoring, `Knowledge()` function, learner profile, simulation tests, words for you on Home (§9.10); provider interface + adapter, tools, agent loop, SSE, chips, extraction, Inbox, cache, budgets, eval set; AI-checked translate and use exercises (§8.13); decks about a topic (§8.14) | Simulation targets met (§9.9); ask → chip → card in under 5 s; eval pinyin errors < 2%; grading agreement ≥ 90% with no more than 5% of correct answers marked wrong |
 | M5 | Offline sync | 3 | HLC, outbox, push/pull/snapshot, conflict rules, compaction, property tests | Convergence test passes thousands of runs; offline demo |
 | M6 | Insight | 1.5 | Stats, forecast, FSRS tuning job | Retention chart; nightly tuning |
@@ -1018,6 +1050,7 @@ Total: about 20 weeks. Daily use begins after M3; exercises checked by the app f
 | 0019 | Checked answers suggest a rating and the learner confirms it; exercises unlock as a word matures |
 | 0020 | One Oracle Cloud Arm VM running Docker Compose behind a Cloudflare Tunnel, instead of Fly.io |
 | 0021 | Releases are pushed from GitHub Actions over SSH, with the deploy key locked to one script |
+| 0022 | Daily reminders as Web Push notifications from the job queue, instead of a Discord bot, email or a hosted push service |
 
 Template: `docs/adr/0000-template.md` with the sections Context, Decision, Alternatives considered, Consequences.
 
