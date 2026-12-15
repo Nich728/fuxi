@@ -81,6 +81,43 @@ body:has(.review) {
   gap: 12px;
 }
 
+/* Revealing turns the card over (system.md motion). Both faces share one
+   grid cell, so the card is as tall as its taller side. With reduced motion
+   the global rule (index.css) makes the turn instant. */
+.flip {
+  perspective: 1200px;
+  cursor: pointer;
+}
+
+.flip.is-flipped {
+  cursor: default;
+}
+
+.flip-inner {
+  display: grid;
+  min-height: min(52dvh, 440px);
+  transform-style: preserve-3d;
+  transition: transform 480ms var(--ease-out);
+}
+
+.flip.is-flipped .flip-inner {
+  transform: rotateY(180deg);
+}
+
+.flip-face {
+  grid-area: 1 / 1;
+  align-content: center;
+  padding: 24px 20px;
+  border: 1px solid var(--rule);
+  border-radius: var(--radius);
+  -webkit-backface-visibility: hidden;
+  backface-visibility: hidden;
+}
+
+.flip-back {
+  transform: rotateY(180deg);
+}
+
 /* 104px on a phone; long words wrap rather than overflow. */
 .card-hanzi {
   font-size: clamp(56px, 26vw, 104px);
@@ -90,7 +127,6 @@ body:has(.review) {
 
 .card-hanzi-answer {
   font-size: clamp(48px, 20vw, 80px);
-  animation: reveal 220ms var(--ease-out);
 }
 
 .recall-prompt {
@@ -101,30 +137,13 @@ body:has(.review) {
 }
 
 .card-hint {
-  margin-top: 16px;
+  margin-top: 4px;
 }
 
 .card-answer {
   display: grid;
   justify-items: start;
   gap: 8px;
-  min-height: 72px;
-  margin-top: 18px;
-}
-
-.card-answer.is-shown > * {
-  animation: reveal 200ms var(--ease-out) both;
-}
-
-.card-answer.is-shown > :nth-child(2) { animation-delay: 30ms; }
-.card-answer.is-shown > :nth-child(3) { animation-delay: 60ms; }
-.card-answer.is-shown > :nth-child(4) { animation-delay: 90ms; }
-
-@keyframes reveal {
-  from {
-    opacity: 0;
-    transform: translateY(8px);
-  }
 }
 
 .card-pinyin {

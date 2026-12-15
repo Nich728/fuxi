@@ -62,7 +62,7 @@ Motion follows how often you see it. Everything respects `prefers-reduced-motion
 
 - **Launch (a fresh start: the first visit, or opening Fuxi after 30 minutes or more out of sight):** each dot starts a short way out from its place in 复 and drifts straight back in, top to bottom; the dotted character holds for a beat and melts into a solid jade 复, "Fuxi · 复习" fades in, then the splash dissolves (about 3.3s). A tap skips it. Skipped entirely with reduced motion.
 - **Home (first view per launch):** lines rise from a mask with a short stagger (600ms, `cubic-bezier(.22,1,.36,1)`), the due count rolls up (700ms), week dots pop in one after another.
-- **Review (hundreds of times a day):** kept fast. The answer fades up in 200ms; a new card slides in from the right in 220ms. No exit animation, so keyboard rating never waits.
+- **Review (hundreds of times a day):** kept fast. Show answer turns the card over in 3D (480ms, ease-out): the answer is on its back. The card is only a hairline outline with no fill, so the dot grid still shows through and it doesn't read as a silk card. A new card slides in from the right in 220ms, front side up. No exit animation, so keyboard rating never waits. With reduced motion the turn is instant.
 - **Rating:** the pressed button dips, the progress line grows (300ms) and the counter rolls to the next number.
 - **Session end:** the dot grid gathers into 毕 (about 1.5s).
 - **Today done:** back on home after a session, today's ring fills with jade and a ripple spreads once.
@@ -81,7 +81,7 @@ Motion follows how often you see it. Everything respects `prefers-reduced-motion
 
 - Phone first, 390px wide with 20px side padding. Content is left-aligned.
 - **Home:** date in Chinese (十一月二十五日 · 星期三) and settings → "Due today" label → the count → a serif line (reviews, new words, about how long) → Start review → look-up field (the tutor's prompt bar in M4) → "This week" week dots → "Decks" as big type rows with due counts in jade → tab bar.
-- **Review:** close, deck label and count, 2px progress line → the hanzi, left-aligned on the dot grid → pinyin and meaning once revealed, then an example → Show answer, then four ratings with their next intervals; only Good is filled, Again's label is cinnabar.
+- **Review:** close, deck label and count, 2px progress line → the card: the hanzi, left-aligned on the dot grid; tapping it or Show answer turns it to the hanzi, pinyin, meaning and an example → four ratings with their next intervals; only Good is filled, Again's label is cinnabar.
 - **Word:** back → hanzi → pinyin and HSK → numbered meanings in serif → Add to a deck (jade) and "I already know this" (a text link) → examples.
 
 ## Component patterns

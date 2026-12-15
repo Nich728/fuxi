@@ -149,6 +149,42 @@ describe('ReviewScreen', () => {
     expect(word.closest('blockquote')).toHaveTextContent('他们分道而行。')
   })
 
+  it('turns the card over when it is tapped, with the front hidden from screen readers', async () => {
+    fakeApi({
+      'GET /study/queue': () => queueOf(card('c1', '词典')),
+      'GET /decks': () => ({ decks: [deck] }),
+    })
+    const user = userEvent.setup()
+    renderAt('/review', <ReviewScreen />)
+
+    const front = (await screen.findByText('词典')).closest('.flip-face')!
+    const flip = front.closest('.flip')!
+    expect(flip).not.toHaveClass('is-flipped')
+    expect(front).not.toHaveAttribute('aria-hidden')
+
+    await user.click(screen.getByText('词典'))
+    expect(flip).toHaveClass('is-flipped')
+    expect(front).toHaveAttribute('aria-hidden', 'true')
+    // The back has the answer, and its hanzi is the one a screen reader finds.
+    expect(screen.getByText('dictionary')).toBeInTheDocument()
+    expect(screen.getAllByText('词典').filter((el) => !el.closest('[aria-hidden="true"]'))).toHaveLength(1)
+    expect(screen.getByRole('button', { name: /Good/ })).toBeInTheDocument()
+  })
+
+  it("doesn't turn a recall card when its prompt's own button is tapped", async () => {
+    const long = { ...card('c1', '道', 'recall'), fields: { hanzi: '道', pinyin: 'dào', meaning: 'road; to say; principle; a measure word; method' } }
+    fakeApi({
+      'GET /study/queue': () => queueOf(long),
+      'GET /decks': () => ({ decks: [deck] }),
+    })
+    const user = userEvent.setup()
+    renderAt('/review', <ReviewScreen />)
+
+    await user.click(await screen.findByRole('button', { name: /more meanings/ }))
+    expect(screen.queryByText('道')).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Show answer' })).toBeInTheDocument()
+  })
+
   it('says when nothing is due', async () => {
     fakeApi({
       'GET /study/queue': () => queueOf(),
