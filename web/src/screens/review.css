@@ -109,7 +109,7 @@ body:has(.review) {
   justify-items: start;
   gap: 8px;
   min-height: 72px;
-  margin-top: 18px;
+  margin-top: 20px;
 }
 
 .card-answer.is-shown > * {
@@ -193,7 +193,7 @@ body:has(.review) {
 }
 
 .example {
-  margin: 18px 0 0;
+  margin: 20px 0 0;
 }
 
 .example-zh {
@@ -221,7 +221,7 @@ body:has(.review) {
 .ratings {
   display: grid;
   grid-template-columns: repeat(4, 1fr);
-  gap: 6px;
+  gap: 8px;
   animation: fade-in 180ms var(--ease-out);
 }
 

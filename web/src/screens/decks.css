@@ -15,16 +15,16 @@
 .level-grid {
   display: grid;
   grid-template-columns: repeat(4, 1fr);
-  gap: 6px;
+  gap: 8px;
 }
 
 .level-tile {
   position: relative;
   display: grid;
   align-content: space-between;
-  gap: 6px;
+  gap: 8px;
   min-height: 72px;
-  padding: 10px 8px 9px;
+  padding: 12px 8px 8px;
   border-radius: var(--radius);
   background: var(--stack);
   box-shadow: inset 0 0 0 1px transparent;
@@ -61,7 +61,7 @@
 .level-big {
   display: grid;
   font-size: 24px;
-  font-weight: 800;
+  font-weight: 700;
   line-height: 1;
   letter-spacing: -0.02em;
   color: var(--ink);
@@ -72,7 +72,7 @@
   margin-bottom: 3px;
   font-size: 10px;
   font-weight: 700;
-  letter-spacing: 0.12em;
+  letter-spacing: 0.04em;
   color: var(--ink-soft);
 }
 

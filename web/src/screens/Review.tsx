@@ -306,7 +306,7 @@ function CardView({ card, deckName, revealed }: { card: QueueCard; deckName?: st
           </>
         )}
       </div>
-      {recall && !revealed && <p className="meta card-hint">Say or write it, then check.</p>}
+      {recall && !revealed && <p className="meta card-hint">Say or write it, then check</p>}
     </article>
   )
 }

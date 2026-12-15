@@ -160,7 +160,7 @@ function DeckBody({
         <label className="setting">
           <span>
             Target retention
-            <span className="meta setting-help">Higher means more reviews and fewer lapses.</span>
+            <span className="meta setting-help">Higher means more reviews and fewer lapses</span>
           </span>
           <select
             className="input setting-input num"

@@ -30,6 +30,10 @@
   color: var(--ink-soft);
 }
 
+.is-today .day-label {
+  color: var(--ink);
+}
+
 .day-bar {
   height: 6px;
   background: var(--stack);
@@ -39,7 +43,7 @@
 .day-bar span {
   display: block;
   height: 100%;
-  background: var(--jade);
+  background: var(--ink-soft);
   transform-origin: left;
   animation: grow 520ms var(--ease-out) both;
 }
@@ -52,5 +56,15 @@
 
 .day-n {
   text-align: right;
+  color: var(--ink-soft);
+}
+
+/* Today leads; the other days step back. */
+.is-today .day-bar span {
+  background: var(--ink);
+}
+
+.is-today .day-n {
+  color: var(--ink);
   font-weight: 600;
 }
