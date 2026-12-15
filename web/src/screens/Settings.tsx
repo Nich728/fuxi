@@ -13,6 +13,7 @@ import {
   type LocalReminder,
 } from '../lib/push'
 import { getTheme, setTheme, type Theme } from '../lib/theme'
+import { updateApp } from '../lib/update'
 import './deck.css'
 
 const HOURS = Array.from({ length: 24 }, (_, h) => h)
@@ -177,6 +178,7 @@ export function SettingsScreen() {
               Built {new Date(__BUILT_AT__).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' })}
             </span>
           </span>
+          <UpdateButton />
         </div>
       </div>
 
@@ -282,5 +284,33 @@ function ReminderSettings() {
         )}
       </div>
     </>
+  )
+}
+
+/** Gets the newest build now instead of on the next launch. */
+function UpdateButton() {
+  const { toast } = useApp()
+  const [busy, setBusy] = useState(false)
+  return (
+    <button
+      type="button"
+      className="btn"
+      disabled={busy}
+      onClick={async () => {
+        setBusy(true)
+        try {
+          if ((await updateApp()) === 'latest') {
+            toast('You have the latest version')
+            setBusy(false)
+          }
+          // 'reloading': the page is about to reload; keep the button busy.
+        } catch {
+          toast("Couldn't check for updates. Are you online?")
+          setBusy(false)
+        }
+      }}
+    >
+      {busy ? 'Checking' : 'Update'}
+    </button>
   )
 }
