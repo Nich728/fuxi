@@ -155,7 +155,7 @@ function WordBody({ data, update }: { data: WordData; update: (d: WordData) => v
               </li>
             ))}
           </ul>
-          <p className="meta credit">Examples from Tatoeba (CC BY 2.0 FR).</p>
+          <p className="meta credit">Examples from Tatoeba (CC BY 2.0 FR)</p>
         </section>
       )}
 
@@ -278,7 +278,7 @@ function AddToDeck({
       <button className="btn btn-primary btn-block" onClick={add} disabled={busy}>
         {busy ? 'Adding…' : 'Add'}
       </button>
-      <p className="meta sheet-foot">Pinyin and meaning come from the dictionary.</p>
+      <p className="meta sheet-foot">Pinyin and meaning come from the dictionary</p>
     </Sheet>
   )
 }

@@ -30,8 +30,8 @@
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 1px;
-  min-height: 58px;
+  gap: 2px;
+  min-height: 56px;
   color: var(--ink-soft);
   text-decoration: none;
   touch-action: manipulation;
@@ -46,9 +46,8 @@
 
 .tab-en {
   font-size: 11px;
-  font-weight: 600;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
+  font-weight: 500;
+  letter-spacing: 0.01em;
 }
 
 .tab[aria-current='page'] {
@@ -72,7 +71,7 @@
   width: 32px;
   height: 2px;
   margin: 0 auto;
-  background: var(--jade);
+  background: var(--ink);
 }
 
 /* Top bar */
@@ -123,7 +122,7 @@
 /* Week dots */
 .week-dots {
   display: flex;
-  gap: 14px;
+  gap: 16px;
   margin: 0;
   padding: 0;
   list-style: none;
@@ -168,7 +167,7 @@
 }
 
 .dot.pop {
-  animation: pop 320ms cubic-bezier(0.34, 1.56, 0.64, 1) both;
+  animation: pop 320ms var(--ease-out) both;
 }
 
 @keyframes pop {
@@ -257,7 +256,7 @@
 
 .sheet-title {
   font-size: 20px;
-  font-weight: 800;
+  font-weight: 700;
   letter-spacing: -0.02em;
 }
 
@@ -313,7 +312,7 @@
 
 .toast-action {
   min-height: 40px;
-  padding: 0 10px;
+  padding: 0 12px;
   border: 0;
   border-radius: var(--radius);
   background: transparent;
@@ -352,7 +351,7 @@
 
 .state h2 {
   font-size: 22px;
-  font-weight: 800;
+  font-weight: 700;
   letter-spacing: -0.02em;
   color: var(--ink);
 }
@@ -399,7 +398,7 @@
   align-items: center;
   gap: 12px;
   min-height: 60px;
-  padding: 10px 0;
+  padding: 12px 0;
   border-bottom: 1px solid var(--rule);
   color: inherit;
   text-decoration: none;
@@ -430,7 +429,7 @@
 .row-end {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 8px;
   color: var(--ink-soft);
   font-size: 13px;
   font-weight: 600;
@@ -461,7 +460,7 @@ button.row {
   align-items: baseline;
   justify-content: space-between;
   gap: 16px;
-  padding: 10px 0;
+  padding: 12px 0;
   color: var(--ink);
   text-decoration: none;
   transition: opacity 160ms var(--ease-out);
@@ -473,7 +472,7 @@ button.row {
 
 .deck-row-tall {
   align-items: center;
-  padding: 14px 0;
+  padding: 16px 0;
 }
 
 .deck-row-tall .deck-row-name {
@@ -497,12 +496,12 @@ button.row {
 .deck-row-count {
   flex: none;
   font-size: 13px;
-  font-weight: 700;
+  font-weight: 600;
   color: var(--ink-soft);
 }
 
 .deck-row-count .due {
-  color: var(--jade);
+  color: var(--ink);
 }
 
 .section-label {
@@ -528,8 +527,8 @@ button.row {
 
 .page-head h1 {
   font-size: 34px;
-  font-weight: 800;
-  letter-spacing: -0.04em;
+  font-weight: 700;
+  letter-spacing: -0.03em;
   line-height: 1;
 }
 
@@ -539,7 +538,7 @@ button.row {
 
 .form {
   display: grid;
-  gap: 18px;
+  gap: 20px;
 }
 
 .field {
@@ -556,7 +555,7 @@ button.row {
 .confirm-row {
   display: grid;
   grid-template-columns: 1fr 1fr;
-  gap: 10px;
+  gap: 12px;
   margin-top: 8px;
 }
 

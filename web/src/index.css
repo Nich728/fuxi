@@ -168,12 +168,11 @@ a {
   color: var(--ink-soft);
 }
 
-/* Small uppercase labels; the source text stays in sentence case. */
+/* Small labels in sentence case: quieter than the content they name. */
 .label {
-  font-size: 11px;
-  font-weight: 600;
-  letter-spacing: 0.14em;
-  text-transform: uppercase;
+  font-size: 13px;
+  font-weight: 500;
+  letter-spacing: 0.01em;
   color: var(--ink-soft);
 }
 
@@ -193,7 +192,7 @@ a {
   justify-content: center;
   gap: 8px;
   min-height: 44px;
-  padding: 0 18px;
+  padding: 0 20px;
   border: 0;
   border-radius: var(--radius);
   background: var(--silk);

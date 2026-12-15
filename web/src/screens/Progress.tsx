@@ -17,7 +17,6 @@ export function ProgressScreen() {
     <Screen>
       <header className="page-head">
         <h1>Progress</h1>
-        <span className="label">进度</span>
       </header>
       {res.error && !res.data ? (
         <ErrorState error={res.error} retry={res.reload} />
@@ -47,7 +46,7 @@ function Week({ summary }: { summary: Summary }) {
       <section className="progress-hero">
         <p className="label">Reviews · last 7 days</p>
         <p className="progress-figure display num">{shown}</p>
-        <p className="serif num">{streak > 0 ? `${plural(streak, 'day')} in a row.` : 'Review today to start a streak.'}</p>
+        <p className="serif num">{streak > 0 ? `${plural(streak, 'day')} in a row` : 'Review today to start a streak'}</p>
       </section>
 
       <h2 className="label section-label">This week</h2>
@@ -57,7 +56,7 @@ function Week({ summary }: { summary: Summary }) {
       {/* Each day's bar grows from the left in turn (system.md motion). */}
       <ol className="day-bars">
         {summary.days.map((d, i) => (
-          <li key={d.date}>
+          <li key={d.date} className={d.date === summary.today ? 'is-today' : undefined}>
             <span className="day-label hanzi" aria-hidden="true">
               {weekdayGlyph(d.date)}
             </span>

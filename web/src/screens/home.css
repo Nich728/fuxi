@@ -8,7 +8,7 @@
 
 .home-head .label {
   font-family: var(--font-hanzi);
-  letter-spacing: 0.08em;
+  letter-spacing: 0.04em;
 }
 
 /* Today: the count is the one loud thing (system.md). */
@@ -17,7 +17,7 @@
 }
 
 .today-count {
-  margin-top: 6px;
+  margin-top: 8px;
   font-size: 104px;
 }
 
@@ -43,7 +43,7 @@
 .lookup {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 12px;
   min-height: 52px;
   margin-top: 20px;
   border-bottom: 1px solid var(--rule);
@@ -58,7 +58,7 @@
 
 .empty-actions {
   display: grid;
-  gap: 10px;
+  gap: 12px;
   width: 100%;
   margin-top: 12px;
 }

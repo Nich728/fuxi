@@ -2,7 +2,7 @@
 .word-head {
   display: grid;
   justify-items: start;
-  gap: 6px;
+  gap: 8px;
   padding: 8px 0 24px;
 }
 
@@ -15,7 +15,7 @@
 .word-sub {
   display: flex;
   align-items: baseline;
-  gap: 14px;
+  gap: 16px;
 }
 
 .word-trad {
@@ -166,7 +166,7 @@
 .deck-choice {
   display: flex;
   align-items: center;
-  gap: 14px;
+  gap: 16px;
   min-height: 56px;
   padding: 8px 0;
   border-bottom: 1px solid var(--rule);
