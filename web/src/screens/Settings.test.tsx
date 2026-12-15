@@ -99,3 +99,62 @@ describe('Daily reminder (PRD R12)', () => {
     expect(screen.getByRole('switch', { name: 'Remind me to review' })).toBeDisabled()
   })
 })
+
+describe('Update button', () => {
+  // A registered service worker; update() may find a new build waiting.
+  function stubRegistration(found: 'new' | 'none' | 'offline') {
+    const postMessage = vi.fn()
+    const listeners: Record<string, () => void> = {}
+    const reg = {
+      waiting: null as null | { postMessage: typeof postMessage },
+      installing: null,
+      update: vi.fn(async () => {
+        if (found === 'offline') throw new TypeError('Failed to fetch')
+        if (found === 'new') reg.waiting = { postMessage }
+      }),
+    }
+    Object.defineProperty(navigator, 'serviceWorker', {
+      configurable: true,
+      value: {
+        getRegistration: async () => reg,
+        addEventListener: (type: string, fn: () => void) => (listeners[type] = fn),
+      },
+    })
+    return { reg, postMessage, listeners }
+  }
+
+  it('hands over to a newer build waiting on the server', async () => {
+    const { reg, postMessage, listeners } = stubRegistration('new')
+    fakeApi({})
+    const user = userEvent.setup()
+    renderAt('/settings', <SettingsScreen />)
+
+    await user.click(screen.getByRole('button', { name: 'Update' }))
+    await waitFor(() => expect(postMessage).toHaveBeenCalledWith({ type: 'SKIP_WAITING' }))
+    expect(reg.update).toHaveBeenCalled()
+    // The page reloads once the new build controls it.
+    expect(listeners.controllerchange).toBeTypeOf('function')
+    expect(screen.getByRole('button', { name: 'Checking' })).toBeDisabled()
+  })
+
+  it('says so when this is already the latest build', async () => {
+    stubRegistration('none')
+    fakeApi({})
+    const user = userEvent.setup()
+    renderAt('/settings', <SettingsScreen />)
+
+    await user.click(screen.getByRole('button', { name: 'Update' }))
+    await screen.findByText('You have the latest version')
+    expect(screen.getByRole('button', { name: 'Update' })).toBeEnabled()
+  })
+
+  it('explains when the check fails offline', async () => {
+    stubRegistration('offline')
+    fakeApi({})
+    const user = userEvent.setup()
+    renderAt('/settings', <SettingsScreen />)
+
+    await user.click(screen.getByRole('button', { name: 'Update' }))
+    await screen.findByText("Couldn't check for updates. Are you online?")
+  })
+})
