@@ -59,7 +59,7 @@ export function SettingsScreen() {
         <label className="setting">
           <span>
             Day starts at
-            <span className="meta setting-help">Late-night reviews count for the evening before.</span>
+            <span className="meta setting-help">Late-night reviews count for the evening before</span>
           </span>
           <select
             className="input setting-input"
@@ -105,7 +105,7 @@ export function SettingsScreen() {
         <label className="setting">
           <span>
             Theme
-            <span className="meta setting-help">Kept on this device.</span>
+            <span className="meta setting-help">Kept on this device</span>
           </span>
           <select
             className="input setting-input"
@@ -125,7 +125,7 @@ export function SettingsScreen() {
           <span>
             Tone colours
             <span className="meta setting-help">
-              <Pinyin text="mā má mǎ mà" /> Tone marks always stay.
+              <Pinyin text="mā má mǎ mà" /> Tone marks always stay
             </span>
           </span>
           <input

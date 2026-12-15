@@ -19,7 +19,6 @@ export function DecksScreen() {
     <Screen>
       <header className="page-head">
         <h1>Decks</h1>
-        <span className="label">词库</span>
       </header>
       {res.error && !res.data ? (
         <ErrorState error={res.error} retry={res.reload} />
@@ -155,7 +154,7 @@ function NewDeckSheet({ open, onOpenChange }: { open: boolean; onOpenChange: (o:
           <p className="meta level-hint">
             {level > 0
               ? 'Most common words first. Words you already know are left out.'
-              : 'Add words yourself, or start from an HSK level.'}
+              : 'Add words yourself, or start from an HSK level'}
           </p>
         </fieldset>
         <label className="field">

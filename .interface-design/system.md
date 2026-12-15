@@ -28,19 +28,20 @@ Tokens are named for materials. Ink is the default theme; Paper is the light the
 | `--tone-1` … `--tone-4` | `#F08A70` `#D9B45C` `#5FD99A` `#8DB4F0` | `#B23A26` `#8A6A1F` `#187A4A` `#3D5A8A` | Tone colours (Settings, off by default) |
 
 Rules:
-- **Jade is a signal, not a theme colour.** One filled jade button per screen; elsewhere jade marks only a count that needs you or a day that's done. If two things on a screen are jade, one of them is wrong.
+- **Jade is a signal, not a theme colour.** One filled jade button per screen; elsewhere jade marks only a day that's done (week dots), a focused field and a choice just made. Due counts, chart bars and the tab line are ink: they inform, the button acts. (Polish pass, 7 December 2026.)
 - Cinnabar means Again and nothing else. Destructive confirms (delete) are ink-filled.
 - No gradients, no glass, no glow, no shadows.
 
 ## Type
 
-- **Display:** Plus Jakarta Sans 800, tight tracking (−0.04 to −0.05em). The due count on home is 96px; page titles 34px; deck names in lists 20px at 700.
+- **Display:** Plus Jakarta Sans 800, tight tracking (−0.05em), for the one loud number only: the due count on home and the total on progress (104px). Page titles (34px), deck titles and sheet titles are 700 at −0.02 to −0.03em; deck names in lists 22px at 700.
 - **Hanzi:** Noto Serif SC 600. Review card 88–104px, word page 72px, list rows 26px. Example sentences 18px at 400.
 - **Reading text:** Noto Serif 400 for meanings, summaries and example translations ("the voice").
 - **Pinyin:** Noto Serif italic, in `--ink-mid` (tone colours when the setting is on).
-- **Labels:** 11px, 600, uppercase through CSS, 0.14em tracking, `--ink-soft`. The source text stays in sentence case.
-- **Interface:** Plus Jakarta Sans 400–700. Body 15px, small 13px, minimum 11px.
+- **Labels:** 13px, 500, sentence case, 0.01em tracking, `--ink-soft`. No uppercase tracked labels (they read as a template); Chinese labels have no extra tracking beyond 0.04em.
+- **Interface:** Plus Jakarta Sans 400, 500, 600 and 700; 800 only for the display number. Body 15px, small 13px, minimum 11px.
 - Numbers that change use tabular figures.
+- Short captions and help lines end without a full stop; a full sentence of summary (the line under the due count) keeps it.
 
 ## Shape and depth
 
@@ -48,30 +49,31 @@ Rules:
 - No borders around content. Hierarchy comes from size, weight and space; hairlines (`--rule`) only separate rows in long lists.
 - Inputs are underlined fields, not boxes.
 - Touch targets at least 44px; primary buttons 52px tall.
+- Spacing sits on a 4px grid (8, 12, 16, 20, 24…); 2px only for nudges inside small controls.
 
 ## Signature elements
 
 - **One loud thing per screen:** the due count on home, the hanzi on a card, the hanzi on a word page, the total on progress.
 - **The dot grid:** the brand motif. The review screen sits on a faint dot grid; the launch and the end of a session draw a character out of dots.
 - **Week dots:** Monday to Sunday as seven dots with 一 to 日 under them. Done = jade, today = jade ring, missed = `--stack`, still to come = faint `--stack`.
-- **Chinese tab bar:** 今日 · 词库 · 查 · 进度, with small English labels under them.
+- **Chinese tab bar:** 今日 · 词库 · 查 · 进度, with small English labels (sentence case) under them. Page titles don't repeat the Chinese name; the tab bar already says it.
 
 ## Motion
 
 Motion follows how often you see it. Everything respects `prefers-reduced-motion`.
 
 - **Launch (a fresh start: the first visit, or opening Fuxi after 30 minutes or more out of sight):** each dot starts a short way out from its place in 复 and drifts straight back in, top to bottom; the dotted character holds for a beat and melts into a solid jade 复, "Fuxi · 复习" fades in, then the splash dissolves (about 3.3s). A tap skips it. Skipped entirely with reduced motion.
-- **Home (first view per launch):** lines rise from a mask with a short stagger (600ms, `cubic-bezier(.22,1,.36,1)`), the due count rolls up (700ms), week dots pop in one after another.
+- **Home (first view per launch):** lines rise from a mask with a short stagger (600ms, `cubic-bezier(.22,1,.36,1)`), the due count rolls up (700ms), week dots pop in one after another (ease-out, no overshoot).
 - **Review (hundreds of times a day):** kept fast. The answer fades up in 200ms; a new card slides in from the right in 220ms. No exit animation, so keyboard rating never waits.
 - **Rating:** the pressed button dips, the progress line grows (300ms) and the counter rolls to the next number.
 - **Session end:** the dot grid gathers into 毕 (about 1.5s).
 - **Today done:** back on home after a session, today's ring fills with jade and a ripple spreads once.
-- **Tab bar:** a 2px jade line slides under the active tab (280ms).
+- **Tab bar:** a 2px ink line slides under the active tab (280ms).
 - **Opening a word:** the word page slides in from the right over the page it came from (280ms); Back reverses it (View Transitions where the browser has them, nothing otherwise).
 - **Add to a deck:** a tick draws on the button and the deck's word count rolls up.
 - **I already know this:** a line strikes through the link, then "Known" rises in its place.
 - **Search results:** the first eight rows fade up with a 30ms stagger, once per new query.
-- **Progress:** the total rolls up and each day's bar grows from the left in turn (50ms stagger).
+- **Progress:** the total rolls up and each day's bar grows from the left in turn (50ms stagger). Bars are `--ink-soft`; today's bar and count are `--ink`.
 - **Undo toast:** slides up; a thin line under it shrinks for as long as Undo stays.
 - **Presses:** `scale(0.97)`, 120ms. Sheets slide up in 260ms.
 - **Later:** stroke-order drawing on the word page (needs stroke data and its licence).
