@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type MouseEvent } from 'react'
 import { Link, useLocation, useSearchParams } from 'wouter'
 import { api, ApiError } from '../api/client'
 import { deviceId, uuidv7 } from '../api/ids'
@@ -184,7 +184,13 @@ export function ReviewScreen() {
   return (
     <main className="review">
       <ReviewBar onClose="/" done={index} total={total} label={deckNames.get(card!.deck_id)} />
-      <CardView key={card!.card_id + index} card={card!} deckName={deckNames.get(card!.deck_id)} revealed={revealed} />
+      <CardView
+        key={card!.card_id + index}
+        card={card!}
+        deckName={deckNames.get(card!.deck_id)}
+        revealed={revealed}
+        onReveal={reveal}
+      />
       <div className="review-actions">
         {!revealed ? (
           <button className="btn btn-primary btn-block" onClick={reveal}>
@@ -249,8 +255,22 @@ function ReviewBar({ onClose, done, total, label }: { onClose: string; done?: nu
   )
 }
 
-/** The card. The hanzi is the hero (system.md); nothing competes with it. */
-function CardView({ card, deckName, revealed }: { card: QueueCard; deckName?: string; revealed: boolean }) {
+/**
+ * The card. The hanzi is the hero (system.md); nothing competes with it.
+ * Revealing turns the card over in 3D: the answer is on its back, and is only
+ * rendered once revealed so a recall card never has its hanzi on the page early.
+ */
+function CardView({
+  card,
+  deckName,
+  revealed,
+  onReveal,
+}: {
+  card: QueueCard
+  deckName?: string
+  revealed: boolean
+  onReveal: () => void
+}) {
   const [entry, setEntry] = useState<DictEntryDetail>()
   useEffect(() => {
     if (card.entry_id == null) return
@@ -266,47 +286,58 @@ function CardView({ card, deckName, revealed }: { card: QueueCard; deckName?: st
   const example = entry && reviewExample(entry.examples, entry.simplified)
   const hsk = hskLabel(entry?.hsk_level)
 
+  // A tap on the card turns it, as the Show answer button does, except on
+  // the card's own buttons (a recall prompt's "N more meanings").
+  function tap(e: MouseEvent) {
+    if (!revealed && !(e.target as HTMLElement).closest('button')) onReveal()
+  }
+
   return (
     <article className="card" aria-live="polite" aria-label={deckName}>
       {hsk && <p className="label gold card-meta">{hsk}</p>}
 
-      <div className="card-face">
-        {recall ? (
-          <>
-            <Senses meaning={f.meaning} definitions={entry?.definitions} prompt />
-            {revealed && <span className="hanzi card-hanzi card-hanzi-answer">{f.hanzi}</span>}
-          </>
-        ) : (
-          <span className="hanzi card-hanzi">{f.hanzi}</span>
-        )}
-      </div>
-
-      <div className={`card-answer ${revealed ? 'is-shown' : ''}`} aria-hidden={!revealed}>
-        {revealed && (
-          <>
-            <Pinyin text={f.pinyin} className="card-pinyin" />
-            {!recall && <Senses meaning={f.meaning} definitions={entry?.definitions} />}
-            {f.notes && <p className="meta card-notes">{f.notes}</p>}
-            {example && (
-              <figure className="example">
-                <blockquote className="example-zh hanzi">
-                  {splitOnWord(example.zh, entry!.simplified).map((p, i) =>
-                    p.word ? (
-                      <mark key={i} className="example-word">
-                        {p.text}
-                      </mark>
-                    ) : (
-                      p.text
-                    ),
-                  )}
-                </blockquote>
-                {example.en && <figcaption className="serif example-en">{example.en}</figcaption>}
-              </figure>
+      {/* oxlint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-static-element-interactions -- Space and Enter reveal (Review's key handler); the tap is a shortcut for the Show answer button */}
+      <div className={`flip ${revealed ? 'is-flipped' : ''}`} onClick={tap}>
+        <div className="flip-inner">
+          <div className="flip-face flip-front card-face" aria-hidden={revealed || undefined}>
+            {recall ? (
+              <>
+                <Senses meaning={f.meaning} definitions={entry?.definitions} prompt />
+                <p className="meta card-hint">Say or write it, then check</p>
+              </>
+            ) : (
+              <span className="hanzi card-hanzi">{f.hanzi}</span>
             )}
-          </>
-        )}
+          </div>
+
+          <div className="flip-face flip-back card-answer" aria-hidden={!revealed}>
+            {revealed && (
+              <>
+                <span className="hanzi card-hanzi card-hanzi-answer">{f.hanzi}</span>
+                <Pinyin text={f.pinyin} className="card-pinyin" />
+                {!recall && <Senses meaning={f.meaning} definitions={entry?.definitions} />}
+                {f.notes && <p className="meta card-notes">{f.notes}</p>}
+                {example && (
+                  <figure className="example">
+                    <blockquote className="example-zh hanzi">
+                      {splitOnWord(example.zh, entry!.simplified).map((p, i) =>
+                        p.word ? (
+                          <mark key={i} className="example-word">
+                            {p.text}
+                          </mark>
+                        ) : (
+                          p.text
+                        ),
+                      )}
+                    </blockquote>
+                    {example.en && <figcaption className="serif example-en">{example.en}</figcaption>}
+                  </figure>
+                )}
+              </>
+            )}
+          </div>
+        </div>
       </div>
-      {recall && !revealed && <p className="meta card-hint">Say or write it, then check</p>}
     </article>
   )
 }
