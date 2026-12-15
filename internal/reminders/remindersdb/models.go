@@ -144,6 +144,7 @@ type ReviewLog struct {
 	DurationMs *int32
 	DeviceID   uuid.UUID
 	ReceivedAt time.Time
+	Exercise   []byte
 }
 
 type Sentence struct {

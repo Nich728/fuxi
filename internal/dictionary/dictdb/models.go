@@ -141,6 +141,7 @@ type ReviewLog struct {
 	DurationMs pgtype.Int4
 	DeviceID   pgtype.UUID
 	ReceivedAt pgtype.Timestamptz
+	Exercise   []byte
 }
 
 type Sentence struct {

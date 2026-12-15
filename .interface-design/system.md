@@ -83,7 +83,7 @@ Motion follows how often you see it. Everything respects `prefers-reduced-motion
 
 - Phone first, 390px wide with 20px side padding. Content is left-aligned.
 - **Home:** date in Chinese (十一月二十五日 · 星期三) and settings → "Due today" label → the count → a serif line (reviews, new words, about how long) → Start review → look-up field (the tutor's prompt bar in M4) → "This week" week dots → "Decks" as big type rows with due counts in jade → tab bar.
-- **Review:** close, deck label and count, 2px progress line → the card: the hanzi, left-aligned on the dot grid; tapping it or Show answer turns it to the hanzi, pinyin, meaning and an example → four ratings with their next intervals; only Good is filled, Again's label is cinnabar.
+- **Review:** close, deck label and count, 2px progress line → the card: the hanzi, left-aligned on the dot grid; tapping it or Show answer turns it to the hanzi, pinyin, meaning and an example → four ratings with their next intervals; only Good is filled, Again's label is cinnabar. A recall card in a deck with Type answers on has a field (hanzi or pinyin) and Check instead of Show answer; after the check a "Right" (jade) or "Not quite" (cinnabar) line sits above the ratings, and the suggested rating is the filled one: Again filled cinnabar, Hard or Good filled jade.
 - **Word:** back → hanzi → pinyin and HSK → numbered meanings in serif → Add to a deck (jade) and "I already know this" (a text link) → examples.
 
 ## Component patterns
@@ -91,7 +91,7 @@ Motion follows how often you see it. Everything respects `prefers-reduced-motion
 - **Buttons:** primary 52px, jade fill, 700; secondary 44px, `--silk` fill, no border; quiet buttons are text. Press: `scale(0.97)`, 120ms.
 - **Rows:** in long lists, hairline-divided, 60px minimum, hanzi first at 26px when the row is a word. Deck rows are big type (20px, 700) with no chevrons.
 - **Sheets:** Radix dialog, slide up from the bottom on phones, centred 440px panel from 640px wide. `--silk` surface.
-- **Rating buttons:** four columns, 60px tall, label over the interval (11px, tabular); only Good is filled.
+- **Rating buttons:** four columns, 60px tall, label over the interval (11px, tabular); one is filled: Good, or the rating a checked answer suggests.
 - **Example sentences** are shown only when written in the word's simplified form.
 
 ## Open items

@@ -13,6 +13,7 @@
   --on-jade: #0b2a1a;
   --gold: #c9a24a;
   --cinnabar: #e4583e;
+  --on-cinnabar: #1a0b07;
 
   /* Tone colours (Settings, off by default); tone marks always stay visible. */
   --tone-1: #f08a70;
@@ -46,6 +47,7 @@
   --on-jade: #f7f4ee;
   --gold: #80631f;
   --cinnabar: #b23a26;
+  --on-cinnabar: #f7f4ee;
   --tone-1: #b23a26;
   --tone-2: #8a6a1f;
   --tone-3: #187a4a;
@@ -66,6 +68,7 @@
     --on-jade: #f7f4ee;
     --gold: #80631f;
     --cinnabar: #b23a26;
+    --on-cinnabar: #f7f4ee;
     --tone-1: #b23a26;
     --tone-2: #8a6a1f;
     --tone-3: #187a4a;

@@ -174,6 +174,20 @@ function DeckBody({
             ))}
           </select>
         </label>
+        <label className="setting">
+          <span>
+            Type answers
+            <span className="meta setting-help">On recall cards, type the hanzi or pinyin and the app checks it</span>
+          </span>
+          <input
+            type="checkbox"
+            role="switch"
+            aria-label="Type answers"
+            className="switch"
+            checked={deck.settings.type_answers !== false}
+            onChange={(e) => saveSettings({ type_answers: e.target.checked })}
+          />
+        </label>
       </div>
       <div className="deck-manage">
         <button className="btn" onClick={() => setRenaming(true)}>

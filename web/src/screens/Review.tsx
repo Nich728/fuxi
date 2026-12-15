@@ -1,13 +1,14 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type MouseEvent } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type FormEvent, type MouseEvent } from 'react'
 import { Link, useLocation, useSearchParams } from 'wouter'
 import { api, ApiError } from '../api/client'
 import { deviceId, uuidv7 } from '../api/ids'
-import type { DictEntryDetail, QueueCard, Rating } from '../api/types'
+import type { DictEntryDetail, Exercise, QueueCard, Rating } from '../api/types'
 import { useApp } from '../app/state'
 import { ArrowIcon, CloseIcon } from '../components/Icons'
 import { DotSeal } from '../components/DotSeal'
 import { Empty, ErrorState, Loading, Pinyin, Roll } from '../components/ui'
 import { formatInterval, hskLabel, meaningSenses, plural, reviewExample, splitOnWord, spreadSiblings } from '../lib/format'
+import { checkRecall, recordTime, suggestRating, usualTime } from '../lib/check'
 import { celebrateToday } from '../lib/motion'
 import { isReady } from '../lib/queue'
 import './review.css'
@@ -25,6 +26,13 @@ const SAME_SESSION = 30 * 60_000
 interface Pending {
   card: QueueCard
   dueAt: number
+}
+
+/** A typed answer, checked when the card turned over. */
+interface Checked {
+  answer: string
+  correct: boolean
+  suggested: Rating
 }
 
 interface Stats {
@@ -52,6 +60,8 @@ export function ReviewScreen() {
   const [stats, setStats] = useState<Stats>(() => ({ reviewed: 0, again: 0, startedAt: Date.now() }))
   const [now, setNow] = useState(() => Date.now())
   const [deckNames, setDeckNames] = useState(new Map<string, string>())
+  const [typeAnswers, setTypeAnswers] = useState(new Map<string, boolean>())
+  const [checked, setChecked] = useState<Checked>()
   const shownAt = useRef(0)
   const outbox = useRef<Promise<unknown>>(Promise.resolve())
 
@@ -61,6 +71,7 @@ export function ReviewScreen() {
       const [q, decks] = await Promise.all([api.queue(deck), api.decks()])
       setError(undefined)
       setDeckNames(new Map(decks.map((d) => [d.id, d.name])))
+      setTypeAnswers(new Map(decks.map((d) => [d.id, d.settings.type_answers !== false])))
       const t = Date.now()
       // Learning cards rated a moment ago are "due today" but not due yet (lib/queue).
       const ready = [...q.due, ...q.new].filter((c) => all || isReady(c, t))
@@ -72,6 +83,7 @@ export function ReviewScreen() {
       setCards(spreadSiblings(ready))
       setIndex(0)
       setRevealed(false)
+      setChecked(undefined)
       shownAt.current = Date.now()
     } catch (e) {
       setError(e as Error)
@@ -86,6 +98,8 @@ export function ReviewScreen() {
 
   const card = cards?.[index]
   const finished = cards !== undefined && !card
+  // Recall cards are typed and checked unless the deck turned that off (PRD R8).
+  const typed = card?.type === 'recall' && typeAnswers.get(card.deck_id) !== false
 
   // Waiting on learning cards: tick so the countdown and "ready" state update.
   useEffect(() => {
@@ -96,10 +110,34 @@ export function ReviewScreen() {
 
   const reveal = useCallback(() => setRevealed(true), [])
 
+  // Check a typed answer and turn the card. An empty answer just turns it,
+  // and the card is rated by hand as before.
+  const check = useCallback(
+    (answer: string) => {
+      if (!card || revealed) return
+      if (answer.trim()) {
+        const ms = Date.now() - shownAt.current
+        const { correct } = checkRecall(answer, card.fields)
+        const suggested = suggestRating(correct, ms, usualTime(card.type))
+        if (correct) recordTime(card.type, ms)
+        setChecked({ answer: answer.trim(), correct, suggested })
+      }
+      setRevealed(true)
+    },
+    [card, revealed],
+  )
+
   const rate = useCallback(
     (rating: Rating) => {
       if (!card || !revealed) return
       const reviewedAt = new Date()
+      const exercise: Exercise | undefined = checked && {
+        kind: 'recall',
+        answer: checked.answer,
+        correct: checked.correct,
+        suggested_rating: checked.suggested,
+        checker: 'app',
+      }
       const review = {
         id: uuidv7(reviewedAt.getTime()),
         card_id: card.card_id,
@@ -107,6 +145,7 @@ export function ReviewScreen() {
         reviewed_at: reviewedAt.toISOString(),
         duration_ms: Math.min(Date.now() - shownAt.current, 3_600_000),
         device_id: deviceId(),
+        exercise,
       }
       // Send in order, in the background; retry a failed send a few times
       // with the same id (the server records it once, PRD FR-R-3).
@@ -121,18 +160,23 @@ export function ReviewScreen() {
       setStats((s) => ({ ...s, reviewed: s.reviewed + 1, again: s.again + (rating === 1 ? 1 : 0) }))
       setIndex((i) => i + 1)
       setRevealed(false)
+      setChecked(undefined)
       shownAt.current = Date.now()
     },
-    [card, revealed, toast],
+    [card, revealed, checked, toast],
   )
 
-  // Keyboard: space or enter reveals; 1–4 rate (laptop sessions).
+  // Keyboard: space or enter reveals; 1–4 rate (laptop sessions); after a
+  // check, enter takes the suggested rating.
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.target instanceof HTMLInputElement || e.metaKey || e.ctrlKey || e.altKey) return
       if (!revealed && (e.key === ' ' || e.key === 'Enter')) {
         e.preventDefault()
         reveal()
+      } else if (revealed && checked && e.key === 'Enter') {
+        e.preventDefault()
+        rate(checked.suggested)
       } else if (revealed && ['1', '2', '3', '4'].includes(e.key)) {
         rate(Number(e.key) as Rating)
       } else if (e.key === 'Escape') {
@@ -141,7 +185,7 @@ export function ReviewScreen() {
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [revealed, reveal, rate, navigate])
+  }, [revealed, checked, reveal, rate, navigate])
 
   const continueLater = useCallback(async () => {
     await outbox.current // the server must have every review before the queue is read again
@@ -189,31 +233,104 @@ export function ReviewScreen() {
         card={card!}
         deckName={deckNames.get(card!.deck_id)}
         revealed={revealed}
+        typed={typed}
         onReveal={reveal}
       />
       <div className="review-actions">
         {!revealed ? (
-          <button className="btn btn-primary btn-block" onClick={reveal}>
-            Show answer
-          </button>
+          typed ? (
+            <AnswerForm key={card!.card_id + index} onCheck={check} onShow={reveal} />
+          ) : (
+            <button className="btn btn-primary btn-block" onClick={reveal}>
+              Show answer
+            </button>
+          )
         ) : (
-          <div className="ratings" role="group" aria-label="How well did you remember it?">
-            {RATINGS.map((r) => (
-              <button
-                key={r.rating}
-                className={`rating rating-${r.key}`}
-                onClick={() => rate(r.rating)}
-              >
-                <span className="rating-label">{r.label}</span>
-                <span className="rating-interval num">
-                  {formatInterval(new Date(card!.preview[r.key]), new Date())}
-                </span>
-              </button>
-            ))}
-          </div>
+          <>
+            {checked && <Verdict checked={checked} />}
+            <div className="ratings" role="group" aria-label="How well did you remember it?">
+              {RATINGS.map((r) => {
+                const primary = r.rating === (checked?.suggested ?? 3)
+                return (
+                  <button
+                    key={r.rating}
+                    className={`rating rating-${r.key}${primary ? ' is-primary' : ''}`}
+                    onClick={() => rate(r.rating)}
+                  >
+                    <span className="rating-label">{r.label}</span>
+                    <span className="rating-interval num">
+                      {formatInterval(new Date(card!.preview[r.key]), new Date())}
+                    </span>
+                    {checked && primary && <span className="visually-hidden">, suggested</span>}
+                  </button>
+                )
+              })}
+            </div>
+          </>
         )}
       </div>
     </main>
+  )
+}
+
+/**
+ * The typed answer for a recall card: hanzi, or pinyin with tone marks or
+ * numbers (PRD FR-X-3). Check turns the card; Show answer skips typing.
+ */
+function AnswerForm({ onCheck, onShow }: { onCheck: (answer: string) => void; onShow: () => void }) {
+  const [answer, setAnswer] = useState('')
+  const input = useRef<HTMLInputElement>(null)
+
+  // On a laptop the field is ready to type in; on a phone the keyboard
+  // would cover the card, so it waits for a tap.
+  useEffect(() => {
+    if (typeof matchMedia === 'function' && matchMedia('(pointer: fine)').matches) input.current?.focus()
+  }, [])
+
+  function submit(e: FormEvent) {
+    e.preventDefault()
+    onCheck(answer)
+  }
+
+  return (
+    <form className="answer-form" onSubmit={submit}>
+      <input
+        ref={input}
+        className="input answer-input"
+        lang="zh"
+        aria-label="Your answer"
+        placeholder="Hanzi or pinyin"
+        autoComplete="off"
+        autoCapitalize="off"
+        autoCorrect="off"
+        spellCheck={false}
+        enterKeyHint="done"
+        value={answer}
+        onChange={(e) => setAnswer(e.target.value)}
+      />
+      <div className="answer-buttons">
+        <button type="button" className="btn btn-quiet" onClick={onShow}>
+          Show answer
+        </button>
+        <button type="submit" className="btn btn-primary" disabled={!answer.trim()}>
+          Check
+        </button>
+      </div>
+    </form>
+  )
+}
+
+/** Whether the typed answer was right; the suggested rating is the filled one. */
+function Verdict({ checked }: { checked: Checked }) {
+  return (
+    <p className={`verdict ${checked.correct ? 'is-right' : 'is-wrong'}`} role="status">
+      <span className="verdict-label">{checked.correct ? 'Right' : 'Not quite'}</span>
+      {!checked.correct && (
+        <span className="meta verdict-answer">
+          You wrote <span lang="zh">{checked.answer}</span>
+        </span>
+      )}
+    </p>
   )
 }
 
@@ -264,11 +381,13 @@ function CardView({
   card,
   deckName,
   revealed,
+  typed,
   onReveal,
 }: {
   card: QueueCard
   deckName?: string
   revealed: boolean
+  typed: boolean
   onReveal: () => void
 }) {
   const [entry, setEntry] = useState<DictEntryDetail>()
@@ -303,7 +422,7 @@ function CardView({
             {recall ? (
               <>
                 <Senses meaning={f.meaning} definitions={entry?.definitions} prompt />
-                <p className="meta card-hint">Say or write it, then check</p>
+                <p className="meta card-hint">{typed ? 'Type it in hanzi or pinyin' : 'Say or write it, then check'}</p>
               </>
             ) : (
               <span className="hanzi card-hanzi">{f.hanzi}</span>

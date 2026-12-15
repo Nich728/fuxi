@@ -2,6 +2,7 @@ import type {
   Deck,
   DeckSettings,
   DictEntryDetail,
+  Exercise,
   Fields,
   Job,
   Knowledge,
@@ -121,7 +122,15 @@ export const api = {
 
   queue: (deckId?: string) => get<Queue>('/study/queue' + (deckId ? '?deck=' + deckId : '')),
   summary: () => get<Summary>('/study/summary'),
-  review: (r: { id: string; card_id: string; rating: Rating; reviewed_at: string; duration_ms: number; device_id: string }) =>
+  review: (r: {
+    id: string
+    card_id: string
+    rating: Rating
+    reviewed_at: string
+    duration_ms: number
+    device_id: string
+    exercise?: Exercise
+  }) =>
     request<ReviewResult>('POST', '/reviews', r),
 
   knowledge: (entryIds: number[]) =>
