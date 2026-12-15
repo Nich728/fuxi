@@ -15,7 +15,8 @@ self.addEventListener('push', (event) => {
       // The tag replaces yesterday's reminder; renotify still alerts for the new one.
       renotify: true,
       icon: '/icon-192.png',
-      badge: '/icon-192.png',
+      // Android draws the badge from its transparency only: a white glyph.
+      badge: '/badge-96.png',
       lang: 'en',
       data: { url: m.url || '/' },
     }),
