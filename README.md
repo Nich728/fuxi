@@ -15,8 +15,8 @@ Fuxi is also a backend portfolio project: a deterministic scheduling engine, an 
 | M0 Foundations | ✅ | Binary modes, Compose, migrations, CI |
 | M1 Content & search | ✅ | CC-CEDICT, Tatoeba, HSK 3.0 importers; search API |
 | M2 Study core | ✅ | Sign-in via Cloudflare Access, decks, notes, cards, FSRS reviews, due queue, CSV import |
-| M3 Daily-usable client | 🚧 | Installable PWA: review, search, decks, "I already know this"; deployed behind Cloudflare Access ([guide](docs/DEPLOY.md)) |
-| M3.5 Practice | | Exercises checked by the app: typed answers, tones, cloze, sentence order ([ADR-0019](docs/adr/0019-suggested-ratings-for-exercises.md)) |
+| M3 Daily-usable client | ✅ | Installable PWA: review, search, decks, "I already know this"; deployed behind Cloudflare Access ([guide](docs/DEPLOY.md)) |
+| M3.5 Practice | ✅ | Decks from an HSK level, daily review reminders, exercises checked by the app: typed answers, tones, cloze, sentence order, unlocked as a word matures ([ADR-0019](docs/adr/0019-suggested-ratings-for-exercises.md)) |
 | M4 Vocabulary check + AI tutor | | Includes AI-checked translation and "use it" exercises |
 | M5 Offline sync | | |
 | M6 Insight · M7 Production polish | | |
@@ -109,4 +109,4 @@ task --list    # every command
 - Example sentences: [Tatoeba](https://tatoeba.org), CC BY 2.0 FR.
 - HSK levels: the HSK 3.0 examination syllabus (新版HSK考试大纲, Center for Language Education and Cooperation, 2025), as extracted by [harukicoder/hsk30](https://github.com/harukicoder/hsk30) (MIT).
 
-The app will show these credits too once it has screens (M3).
+The app shows these credits too, in Settings.
