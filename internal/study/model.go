@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"maps"
 	"slices"
 	"strings"
 	"time"
@@ -57,13 +58,23 @@ type DeckSettings struct {
 	// which the app checks (PRD R8, FR-X-5). Decks saved before it existed
 	// get the default, on.
 	TypeAnswers bool `json:"type_answers"`
+	// UnlockDays is, per exercise type (tones, cloze, order), how long the
+	// word's recognition or recall interval must be before a new card of
+	// that type is introduced (SYSTEM_DESIGN §6.7). A missing type means 7.
+	UnlockDays map[string]int `json:"unlock_days"`
 }
+
+// gatedTypes are the exercise types introduced only as a word matures.
+var gatedTypes = []string{Tones, Cloze, Order}
+
+const defaultUnlockDays = 7
 
 // DefaultDeckSettings are used for fields a new deck doesn't set.
 func DefaultDeckSettings() DeckSettings {
 	return DeckSettings{
 		NewPerDay: 20, CardTypes: []string{Recognition, Recall}, DesiredRetention: scheduling.DefaultRetention,
 		TypeAnswers: true,
+		UnlockDays:  map[string]int{Tones: defaultUnlockDays, Cloze: defaultUnlockDays, Order: defaultUnlockDays},
 	}
 }
 
@@ -73,6 +84,8 @@ type DeckSettingsPatch struct {
 	CardTypes        []string `json:"card_types"`
 	DesiredRetention *float64 `json:"desired_retention"`
 	TypeAnswers      *bool    `json:"type_answers"`
+	// UnlockDays changes only the types it names.
+	UnlockDays map[string]int `json:"unlock_days"`
 }
 
 func (s DeckSettings) apply(p *DeckSettingsPatch) (DeckSettings, error) {
@@ -90,6 +103,14 @@ func (s DeckSettings) apply(p *DeckSettingsPatch) (DeckSettings, error) {
 	}
 	if p.TypeAnswers != nil {
 		s.TypeAnswers = *p.TypeAnswers
+	}
+	if p.UnlockDays != nil {
+		days := maps.Clone(s.UnlockDays)
+		if days == nil {
+			days = map[string]int{}
+		}
+		maps.Copy(days, p.UnlockDays)
+		s.UnlockDays = days
 	}
 	return s, s.validate()
 }
@@ -111,6 +132,14 @@ func (s DeckSettings) validate() error {
 	}
 	if s.DesiredRetention < 0.80 || s.DesiredRetention > 0.97 {
 		return invalid("desired_retention must be 0.80–0.97")
+	}
+	for t, d := range s.UnlockDays {
+		if !slices.Contains(gatedTypes, t) {
+			return invalid("unlock_days: %q isn't tones, cloze or order", t)
+		}
+		if d < 0 || d > 365 {
+			return invalid("unlock_days must be 0–365")
+		}
 	}
 	return nil
 }
@@ -219,13 +248,19 @@ func CardID(noteID uuid.UUID, cardType string) uuid.UUID {
 }
 
 // cardTypesFor picks the cards a new note gets from its deck's card types.
-// Word notes can't have cloze cards; sentence notes have recognition and,
-// when they carry a cloze text, cloze. A note always gets at least one card.
-func cardTypesFor(kind string, f Fields, deckTypes []string) []string {
+// Word notes get recognition and recall; tones when they have pinyin; cloze
+// and order when the dictionary has a sentence for that exercise (fits,
+// SYSTEM_DESIGN §6.7). Sentence notes have recognition and, when they carry
+// a cloze text, cloze. A note always gets at least one card.
+func cardTypesFor(kind string, f Fields, deckTypes []string, fits map[string]bool) []string {
 	var out []string
 	for _, t := range deckTypes {
 		switch {
-		case kind == "word" && t != Cloze:
+		case kind == "word" && (t == Recognition || t == Recall):
+			out = append(out, t)
+		case kind == "word" && t == Tones && f.Pinyin != "":
+			out = append(out, t)
+		case kind == "word" && (t == Cloze || t == Order) && fits[t]:
 			out = append(out, t)
 		case kind == "sentence" && t == Recognition:
 			out = append(out, t)
@@ -274,6 +309,17 @@ type Dictionary interface {
 	// LevelWords returns one HSK level's words, one entry each, most
 	// frequent first (SYSTEM_DESIGN §6.8). Level 7 is the 7–9 band.
 	LevelWords(ctx context.Context, level int) ([]DictEntry, error)
+	// Sentences returns, per entry, up to 20 example sentences that contain
+	// it and have a translation, easiest first (SYSTEM_DESIGN §6.7).
+	Sentences(ctx context.Context, entryIDs []int64) (map[int64][]Sentence, error)
+}
+
+// Sentence is an example sentence for exercises.
+type Sentence struct {
+	ID     int64
+	ZH     string
+	EN     string
+	Tokens []string // its words, or nil if it can't be used for order
 }
 
 // KnownWords is the part of internal/learner that study uses: only learner

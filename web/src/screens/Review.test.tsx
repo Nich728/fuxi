@@ -1,4 +1,4 @@
-import { screen, waitFor } from '@testing-library/react'
+import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { QueueCard } from '../api/types'
@@ -239,6 +239,87 @@ describe('ReviewScreen', () => {
     expect(screen.queryByLabelText('Your answer')).not.toBeInTheDocument()
     await waitFor(() => expect(calls.filter((c) => c.method === 'POST')).toHaveLength(1))
     expect(calls.find((c) => c.method === 'POST')!.body).not.toHaveProperty('exercise')
+  })
+
+  it('checks tones, cloze and order cards and sends what was answered', async () => {
+    const tones = { ...card('t1', '词典', 'tones'), exercise: { kind: 'tones' as const, readings: ['cídiǎn'], answer: 'cídiǎn' } }
+    const cloze = {
+      ...card('c1', '词典', 'cloze'),
+      exercise: {
+        kind: 'cloze' as const,
+        sentence_id: 7,
+        sentence: '我有一本词典。',
+        translation: 'I have a dictionary.',
+        before: '我有一本',
+        after: '。',
+        choices: ['字典', '词典', '老师', '学生'],
+        answer: '词典',
+      },
+    }
+    const order = {
+      ...card('o1', '词典', 'order'),
+      exercise: {
+        kind: 'order' as const,
+        sentence_id: 8,
+        sentence: '我有一本词典。',
+        translation: 'I have a dictionary.',
+        tokens: ['词典', '一', '我', '本', '有'],
+        answer: '我有一本词典',
+      },
+    }
+    const { calls } = fakeApi({
+      'GET /study/queue': () => queueOf(tones, cloze, order),
+      'GET /decks': () => ({ decks: [deck] }),
+      'POST /reviews': (c) => reviewed((c.body as { card_id: string }).card_id),
+    })
+    const posts = () => calls.filter((c) => c.method === 'POST').map((c) => c.body as Record<string, unknown>)
+    const user = userEvent.setup()
+    renderAt('/review', <ReviewScreen />)
+
+    // Tones: cí diǎn is right; Check waits until every syllable has a tone.
+    expect(await screen.findByText('Pick the tone of each syllable')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Check' })).toBeDisabled()
+    await user.click(screen.getByRole('radio', { name: 'cí, tone 2' }))
+    await user.click(screen.getByRole('radio', { name: 'diǎn, tone 3' }))
+    await user.click(screen.getByRole('button', { name: 'Check' }))
+    expect(screen.getByText('Right')).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: /Good/ }))
+    await waitFor(() => expect(posts()).toHaveLength(1))
+    expect(posts()[0]).toMatchObject({ card_id: 't1', exercise: { kind: 'tones', answer: 'cí diǎn', correct: true } })
+
+    // Cloze: the gap, the translation, and a wrong pick suggests Again.
+    expect(await screen.findByText('Pick the missing word')).toBeInTheDocument()
+    expect(screen.getByText('I have a dictionary.')).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: '字典' }))
+    expect(screen.getByText('Not quite')).toBeInTheDocument()
+    expect(screen.getByText('You picked')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /Again.*suggested/ })).toHaveClass('is-primary')
+    await user.click(screen.getByRole('button', { name: /Again/ }))
+    await waitFor(() => expect(posts()).toHaveLength(2))
+    expect(posts()[1]).toMatchObject({ card_id: 'c1', rating: 1, exercise: { kind: 'cloze', sentence_id: 7, answer: '字典', correct: false } })
+
+    // Order: tap the words in order; a placed word can be taken back.
+    expect(await screen.findByText('Put the words in order')).toBeInTheDocument()
+    const words = screen.getByRole('group', { name: 'Words' })
+    for (const w of ['我', '本']) await user.click(within(words).getByRole('button', { name: w }))
+    await user.click(screen.getByRole('button', { name: 'Remove 本' }))
+    for (const w of ['有', '一', '本', '词典']) await user.click(within(words).getByRole('button', { name: w }))
+    await user.click(screen.getByRole('button', { name: 'Check' }))
+    expect(screen.getByText('Right')).toBeInTheDocument()
+    await user.keyboard('{Enter}')
+    await waitFor(() => expect(posts()).toHaveLength(3))
+    expect(posts()[2]).toMatchObject({ card_id: 'o1', rating: 3, exercise: { kind: 'order', sentence_id: 8, answer: '我 有 一 本 词典', correct: true } })
+  })
+
+  it('shows an exercise card without its content as a recognition card', async () => {
+    fakeApi({
+      'GET /study/queue': () => queueOf(card('c1', '词典', 'cloze')),
+      'GET /decks': () => ({ decks: [deck] }),
+    })
+    renderAt('/review', <ReviewScreen />)
+    expect(await screen.findByText('词典')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Show answer' })).toBeInTheDocument()
+    expect(screen.queryByText('Pick the missing word')).not.toBeInTheDocument()
   })
 
   it('says when nothing is due', async () => {

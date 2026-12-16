@@ -33,10 +33,13 @@ func (q *Queries) CountDeckNotes(ctx context.Context, arg CountDeckNotesParams) 
 
 const countDue = `-- name: CountDue :one
 
-SELECT count(*) FROM card_states
-WHERE user_id = $1 AND NOT suspended AND state <> 0
-  AND due_at < $2
-  AND ($3::uuid IS NULL OR deck_id = $3)
+SELECT count(*) FROM card_states cs
+JOIN cards c ON c.id = cs.card_id
+JOIN decks d ON d.id = cs.deck_id
+WHERE cs.user_id = $1 AND NOT cs.suspended AND cs.state <> 0
+  AND cs.due_at < $2
+  AND ($3::uuid IS NULL OR cs.deck_id = $3)
+  AND c.card_type IN (SELECT jsonb_array_elements_text(d.settings->'card_types'))
 `
 
 type CountDueParams struct {
@@ -46,6 +49,7 @@ type CountDueParams struct {
 }
 
 // Queue (SYSTEM_DESIGN §6.3) --------------------------------------------
+// Cards of a type the deck has turned off don't count (SYSTEM_DESIGN §6.7).
 func (q *Queries) CountDue(ctx context.Context, arg CountDueParams) (int64, error) {
 	row := q.db.QueryRow(ctx, countDue, arg.UserID, arg.DayEnd, arg.DeckID)
 	var count int64
@@ -54,10 +58,13 @@ func (q *Queries) CountDue(ctx context.Context, arg CountDueParams) (int64, erro
 }
 
 const countDueByDeck = `-- name: CountDueByDeck :many
-SELECT deck_id, count(*) AS n FROM card_states
-WHERE user_id = $1 AND NOT suspended AND state <> 0
-  AND due_at < $2
-GROUP BY deck_id
+SELECT cs.deck_id, count(*) AS n FROM card_states cs
+JOIN cards c ON c.id = cs.card_id
+JOIN decks d ON d.id = cs.deck_id
+WHERE cs.user_id = $1 AND NOT cs.suspended AND cs.state <> 0
+  AND cs.due_at < $2
+  AND c.card_type IN (SELECT jsonb_array_elements_text(d.settings->'card_types'))
+GROUP BY cs.deck_id
 `
 
 type CountDueByDeckParams struct {
@@ -128,9 +135,18 @@ func (q *Queries) CountIntroduced(ctx context.Context, arg CountIntroducedParams
 }
 
 const countNew = `-- name: CountNew :many
-SELECT deck_id, count(*) AS n FROM card_states
-WHERE user_id = $1 AND NOT suspended AND state = 0
-GROUP BY deck_id
+SELECT cs.deck_id, count(*) AS n FROM card_states cs
+JOIN cards c ON c.id = cs.card_id
+JOIN decks d ON d.id = cs.deck_id
+WHERE cs.user_id = $1 AND NOT cs.suspended AND cs.state = 0
+  AND c.card_type IN (SELECT jsonb_array_elements_text(d.settings->'card_types'))
+  AND (c.card_type NOT IN ('tones', 'cloze', 'order') OR EXISTS (
+         SELECT 1 FROM cards g JOIN card_states gs ON gs.card_id = g.id
+         WHERE g.note_id = c.note_id AND g.card_type IN ('recognition', 'recall')
+           AND gs.state = 2 AND gs.last_review_at IS NOT NULL
+           AND gs.due_at - gs.last_review_at
+               >= make_interval(days => coalesce((d.settings->'unlock_days'->>c.card_type)::int, 7))))
+GROUP BY cs.deck_id
 `
 
 type CountNewRow struct {
@@ -138,6 +154,9 @@ type CountNewRow struct {
 	N      int64
 }
 
+// New cards that may be introduced: of a type the deck has on, and for
+// tones, cloze and order, only once the word's recognition or recall card
+// has an interval of at least the deck's unlock_days (SYSTEM_DESIGN §6.3, §6.7).
 func (q *Queries) CountNew(ctx context.Context, userID uuid.UUID) ([]CountNewRow, error) {
 	rows, err := q.db.Query(ctx, countNew, userID)
 	if err != nil {
@@ -669,6 +688,44 @@ func (q *Queries) ListCardReviews(ctx context.Context, arg ListCardReviewsParams
 	return items, nil
 }
 
+const listDeckWordNotes = `-- name: ListDeckWordNotes :many
+SELECT id, entry_id, fields FROM notes
+WHERE user_id = $1 AND deck_id = $2 AND kind = 'word' AND deleted_hlc IS NULL
+ORDER BY id
+`
+
+type ListDeckWordNotesParams struct {
+	UserID uuid.UUID
+	DeckID uuid.UUID
+}
+
+type ListDeckWordNotesRow struct {
+	ID      uuid.UUID
+	EntryID *int64
+	Fields  json.RawMessage
+}
+
+// A deck's word notes, to give them the cards of a type the deck just turned on.
+func (q *Queries) ListDeckWordNotes(ctx context.Context, arg ListDeckWordNotesParams) ([]ListDeckWordNotesRow, error) {
+	rows, err := q.db.Query(ctx, listDeckWordNotes, arg.UserID, arg.DeckID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListDeckWordNotesRow{}
+	for rows.Next() {
+		var i ListDeckWordNotesRow
+		if err := rows.Scan(&i.ID, &i.EntryID, &i.Fields); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listDecks = `-- name: ListDecks :many
 SELECT d.id, d.user_id, d.name, d.settings, d.field_hlc, d.deleted_hlc, d.created_at,
        (SELECT count(*) FROM notes n
@@ -725,9 +782,11 @@ SELECT cs.card_id, cs.deck_id, cs.state, cs.due_at, cs.reps, cs.lapses,
 FROM card_states cs
 JOIN cards c ON c.id = cs.card_id
 JOIN notes n ON n.id = c.note_id
+JOIN decks d ON d.id = cs.deck_id
 WHERE cs.user_id = $1 AND NOT cs.suspended AND cs.state <> 0
   AND cs.due_at < $2
   AND ($3::uuid IS NULL OR cs.deck_id = $3)
+  AND c.card_type IN (SELECT jsonb_array_elements_text(d.settings->'card_types'))
 ORDER BY cs.due_at, cs.card_id
 LIMIT $4
 `
@@ -807,10 +866,19 @@ SELECT cs.card_id, cs.deck_id, cs.state, cs.due_at, cs.reps, cs.lapses,
 FROM card_states cs
 JOIN cards c ON c.id = cs.card_id
 JOIN notes n ON n.id = c.note_id
+JOIN decks d ON d.id = cs.deck_id
 WHERE cs.user_id = $1 AND cs.deck_id = $2
   AND NOT cs.suspended AND cs.state = 0
+  AND c.card_type IN (SELECT jsonb_array_elements_text(d.settings->'card_types'))
+  AND (c.card_type NOT IN ('tones', 'cloze', 'order') OR EXISTS (
+         SELECT 1 FROM cards g JOIN card_states gs ON gs.card_id = g.id
+         WHERE g.note_id = c.note_id AND g.card_type IN ('recognition', 'recall')
+           AND gs.state = 2 AND gs.last_review_at IS NOT NULL
+           AND gs.due_at - gs.last_review_at
+               >= make_interval(days => coalesce((d.settings->'unlock_days'->>c.card_type)::int, 7))))
 ORDER BY n.id,
-         CASE c.card_type WHEN 'recognition' THEN 0 WHEN 'recall' THEN 1 WHEN 'tones' THEN 2 ELSE 3 END
+         CASE c.card_type WHEN 'recognition' THEN 0 WHEN 'recall' THEN 1 WHEN 'tones' THEN 2
+                          WHEN 'cloze' THEN 3 ELSE 4 END
 LIMIT $3
 `
 
@@ -840,6 +908,7 @@ type ListNewRow struct {
 }
 
 // Oldest notes first; a note's recognition card before its recall card.
+// The same filters as CountNew.
 func (q *Queries) ListNew(ctx context.Context, arg ListNewParams) ([]ListNewRow, error) {
 	rows, err := q.db.Query(ctx, listNew, arg.UserID, arg.DeckID, arg.Lim)
 	if err != nil {
@@ -1057,6 +1126,32 @@ func (q *Queries) ListQueueDecks(ctx context.Context, arg ListQueueDecksParams) 
 			return nil, err
 		}
 		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listUserWords = `-- name: ListUserWords :many
+SELECT DISTINCT (fields->>'hanzi')::text AS hanzi FROM notes
+WHERE user_id = $1 AND kind = 'word' AND deleted_hlc IS NULL AND fields->>'hanzi' <> ''
+`
+
+// The hanzi of the user's word notes: wrong choices for cloze cards (§6.7).
+func (q *Queries) ListUserWords(ctx context.Context, userID uuid.UUID) ([]string, error) {
+	rows, err := q.db.Query(ctx, listUserWords, userID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []string{}
+	for rows.Next() {
+		var hanzi string
+		if err := rows.Scan(&hanzi); err != nil {
+			return nil, err
+		}
+		items = append(items, hanzi)
 	}
 	if err := rows.Err(); err != nil {
 		return nil, err

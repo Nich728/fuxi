@@ -90,3 +90,18 @@ FROM (
     ORDER BY simplified, secondary, frequency_rank ASC NULLS LAST, id
 ) w
 ORDER BY frequency_rank ASC NULLS LAST, id;
+
+-- name: ListExerciseSentences :many
+-- Candidate sentences for exercises (SYSTEM_DESIGN §6.7): for each entry,
+-- up to 20 visible sentences with a translation, easiest and shortest first.
+SELECT entry_id, id, zh, en
+FROM (
+    SELECT sw.entry_id, s.id, s.zh, s.en::text AS en,
+           row_number() OVER (PARTITION BY sw.entry_id
+                              ORDER BY s.max_hsk ASC NULLS LAST, char_length(s.zh), s.id) AS rn
+    FROM sentence_words sw
+    JOIN sentences s ON s.id = sw.sentence_id
+    WHERE sw.entry_id = ANY(sqlc.arg(entry_ids)::bigint[]) AND s.trust >= 0 AND s.en IS NOT NULL
+) ranked
+WHERE rn <= 20
+ORDER BY entry_id, rn;

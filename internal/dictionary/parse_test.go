@@ -200,3 +200,29 @@ func TestSegmenter(t *testing.T) {
 		}
 	}
 }
+
+func TestSegmenterTokens(t *testing.T) {
+	seg := NewSegmenter([]SegmentEntry{
+		{ID: 1, Simplified: "我", Traditional: "我"},
+		{ID: 2, Simplified: "喜欢", Traditional: "喜歡"},
+		{ID: 3, Simplified: "中文", Traditional: "中文"},
+		{ID: 4, Simplified: "了", Traditional: "了"},
+	})
+	for _, tc := range []struct {
+		text   string
+		tokens []string
+		ok     bool
+	}{
+		{"我喜欢中文。", []string{"我", "喜欢", "中文"}, true},
+		{"我 喜欢，中文了！", []string{"我", "喜欢", "中文", "了"}, true},
+		{"我喜欢猫", []string{"我", "喜欢", "猫"}, true}, // an unknown character is its own word
+		{"我喜歡中文", nil, false},                    // traditional
+		{"我喜欢Tom", nil, false},
+		{"我有3个", nil, false},
+	} {
+		tokens, ok := seg.Tokens(tc.text)
+		if ok != tc.ok || !reflect.DeepEqual(tokens, tc.tokens) {
+			t.Errorf("Tokens(%q) = %q, %v; want %q, %v", tc.text, tokens, ok, tc.tokens, tc.ok)
+		}
+	}
+}

@@ -206,6 +206,54 @@ func (q *Queries) ListExamples(ctx context.Context, arg ListExamplesParams) ([]L
 	return items, nil
 }
 
+const listExerciseSentences = `-- name: ListExerciseSentences :many
+SELECT entry_id, id, zh, en
+FROM (
+    SELECT sw.entry_id, s.id, s.zh, s.en::text AS en,
+           row_number() OVER (PARTITION BY sw.entry_id
+                              ORDER BY s.max_hsk ASC NULLS LAST, char_length(s.zh), s.id) AS rn
+    FROM sentence_words sw
+    JOIN sentences s ON s.id = sw.sentence_id
+    WHERE sw.entry_id = ANY($1::bigint[]) AND s.trust >= 0 AND s.en IS NOT NULL
+) ranked
+WHERE rn <= 20
+ORDER BY entry_id, rn
+`
+
+type ListExerciseSentencesRow struct {
+	EntryID int64
+	ID      int64
+	Zh      string
+	En      string
+}
+
+// Candidate sentences for exercises (SYSTEM_DESIGN §6.7): for each entry,
+// up to 20 visible sentences with a translation, easiest and shortest first.
+func (q *Queries) ListExerciseSentences(ctx context.Context, entryIds []int64) ([]ListExerciseSentencesRow, error) {
+	rows, err := q.db.Query(ctx, listExerciseSentences, entryIds)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListExerciseSentencesRow{}
+	for rows.Next() {
+		var i ListExerciseSentencesRow
+		if err := rows.Scan(
+			&i.EntryID,
+			&i.ID,
+			&i.Zh,
+			&i.En,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const searchByHanzi = `-- name: SearchByHanzi :many
 
 SELECT id, simplified, traditional, pinyin_marked, definitions, hsk_level, frequency_rank,

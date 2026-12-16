@@ -195,10 +195,14 @@ RETURNING *;
 -- Queue (SYSTEM_DESIGN §6.3) --------------------------------------------
 
 -- name: CountDue :one
-SELECT count(*) FROM card_states
-WHERE user_id = sqlc.arg(user_id) AND NOT suspended AND state <> 0
-  AND due_at < sqlc.arg(day_end)
-  AND (sqlc.narg(deck_id)::uuid IS NULL OR deck_id = sqlc.narg(deck_id));
+-- Cards of a type the deck has turned off don't count (SYSTEM_DESIGN §6.7).
+SELECT count(*) FROM card_states cs
+JOIN cards c ON c.id = cs.card_id
+JOIN decks d ON d.id = cs.deck_id
+WHERE cs.user_id = sqlc.arg(user_id) AND NOT cs.suspended AND cs.state <> 0
+  AND cs.due_at < sqlc.arg(day_end)
+  AND (sqlc.narg(deck_id)::uuid IS NULL OR cs.deck_id = sqlc.narg(deck_id))
+  AND c.card_type IN (SELECT jsonb_array_elements_text(d.settings->'card_types'));
 
 -- name: ListDue :many
 SELECT cs.card_id, cs.deck_id, cs.state, cs.due_at, cs.reps, cs.lapses,
@@ -207,9 +211,11 @@ SELECT cs.card_id, cs.deck_id, cs.state, cs.due_at, cs.reps, cs.lapses,
 FROM card_states cs
 JOIN cards c ON c.id = cs.card_id
 JOIN notes n ON n.id = c.note_id
+JOIN decks d ON d.id = cs.deck_id
 WHERE cs.user_id = sqlc.arg(user_id) AND NOT cs.suspended AND cs.state <> 0
   AND cs.due_at < sqlc.arg(day_end)
   AND (sqlc.narg(deck_id)::uuid IS NULL OR cs.deck_id = sqlc.narg(deck_id))
+  AND c.card_type IN (SELECT jsonb_array_elements_text(d.settings->'card_types'))
 ORDER BY cs.due_at, cs.card_id
 LIMIT sqlc.arg(lim);
 
@@ -220,10 +226,13 @@ WHERE user_id = sqlc.arg(user_id) AND deleted_hlc IS NULL
 ORDER BY created_at, id;
 
 -- name: CountDueByDeck :many
-SELECT deck_id, count(*) AS n FROM card_states
-WHERE user_id = sqlc.arg(user_id) AND NOT suspended AND state <> 0
-  AND due_at < sqlc.arg(day_end)
-GROUP BY deck_id;
+SELECT cs.deck_id, count(*) AS n FROM card_states cs
+JOIN cards c ON c.id = cs.card_id
+JOIN decks d ON d.id = cs.deck_id
+WHERE cs.user_id = sqlc.arg(user_id) AND NOT cs.suspended AND cs.state <> 0
+  AND cs.due_at < sqlc.arg(day_end)
+  AND c.card_type IN (SELECT jsonb_array_elements_text(d.settings->'card_types'))
+GROUP BY cs.deck_id;
 
 -- name: ReviewsPerDay :many
 -- Reviews per study day (SYSTEM_DESIGN §6.4, §6.6): the local date of the
@@ -242,20 +251,53 @@ WHERE user_id = sqlc.arg(user_id) AND first_review_at >= sqlc.arg(day_start)::ti
 GROUP BY deck_id;
 
 -- name: CountNew :many
-SELECT deck_id, count(*) AS n FROM card_states
-WHERE user_id = $1 AND NOT suspended AND state = 0
-GROUP BY deck_id;
+-- New cards that may be introduced: of a type the deck has on, and for
+-- tones, cloze and order, only once the word's recognition or recall card
+-- has an interval of at least the deck's unlock_days (SYSTEM_DESIGN §6.3, §6.7).
+SELECT cs.deck_id, count(*) AS n FROM card_states cs
+JOIN cards c ON c.id = cs.card_id
+JOIN decks d ON d.id = cs.deck_id
+WHERE cs.user_id = $1 AND NOT cs.suspended AND cs.state = 0
+  AND c.card_type IN (SELECT jsonb_array_elements_text(d.settings->'card_types'))
+  AND (c.card_type NOT IN ('tones', 'cloze', 'order') OR EXISTS (
+         SELECT 1 FROM cards g JOIN card_states gs ON gs.card_id = g.id
+         WHERE g.note_id = c.note_id AND g.card_type IN ('recognition', 'recall')
+           AND gs.state = 2 AND gs.last_review_at IS NOT NULL
+           AND gs.due_at - gs.last_review_at
+               >= make_interval(days => coalesce((d.settings->'unlock_days'->>c.card_type)::int, 7))))
+GROUP BY cs.deck_id;
 
 -- name: ListNew :many
 -- Oldest notes first; a note's recognition card before its recall card.
+-- The same filters as CountNew.
 SELECT cs.card_id, cs.deck_id, cs.state, cs.due_at, cs.reps, cs.lapses,
        cs.stability, cs.difficulty, cs.remaining_steps, cs.last_review_at, cs.first_review_at,
        c.card_type, n.id AS note_id, n.kind, n.entry_id, n.fields
 FROM card_states cs
 JOIN cards c ON c.id = cs.card_id
 JOIN notes n ON n.id = c.note_id
+JOIN decks d ON d.id = cs.deck_id
 WHERE cs.user_id = sqlc.arg(user_id) AND cs.deck_id = sqlc.arg(deck_id)
   AND NOT cs.suspended AND cs.state = 0
+  AND c.card_type IN (SELECT jsonb_array_elements_text(d.settings->'card_types'))
+  AND (c.card_type NOT IN ('tones', 'cloze', 'order') OR EXISTS (
+         SELECT 1 FROM cards g JOIN card_states gs ON gs.card_id = g.id
+         WHERE g.note_id = c.note_id AND g.card_type IN ('recognition', 'recall')
+           AND gs.state = 2 AND gs.last_review_at IS NOT NULL
+           AND gs.due_at - gs.last_review_at
+               >= make_interval(days => coalesce((d.settings->'unlock_days'->>c.card_type)::int, 7))))
 ORDER BY n.id,
-         CASE c.card_type WHEN 'recognition' THEN 0 WHEN 'recall' THEN 1 WHEN 'tones' THEN 2 ELSE 3 END
+         CASE c.card_type WHEN 'recognition' THEN 0 WHEN 'recall' THEN 1 WHEN 'tones' THEN 2
+                          WHEN 'cloze' THEN 3 ELSE 4 END
 LIMIT sqlc.arg(lim);
+
+-- name: ListDeckWordNotes :many
+-- A deck's word notes, to give them the cards of a type the deck just turned on.
+SELECT id, entry_id, fields FROM notes
+WHERE user_id = sqlc.arg(user_id) AND deck_id = sqlc.arg(deck_id) AND kind = 'word' AND deleted_hlc IS NULL
+ORDER BY id;
+
+-- name: ListUserWords :many
+-- The hanzi of the user's word notes: wrong choices for cloze cards (§6.7).
+SELECT DISTINCT (fields->>'hanzi')::text AS hanzi FROM notes
+WHERE user_id = $1 AND kind = 'word' AND deleted_hlc IS NULL AND fields->>'hanzi' <> '';

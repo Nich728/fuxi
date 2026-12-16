@@ -2,13 +2,14 @@ import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, 
 import { Link, useLocation, useSearchParams } from 'wouter'
 import { api, ApiError } from '../api/client'
 import { deviceId, uuidv7 } from '../api/ids'
-import type { DictEntryDetail, Exercise, QueueCard, Rating } from '../api/types'
+import type { DictEntryDetail, Exercise, ExerciseContent, QueueCard, Rating } from '../api/types'
 import { useApp } from '../app/state'
 import { ArrowIcon, CloseIcon } from '../components/Icons'
 import { DotSeal } from '../components/DotSeal'
 import { Empty, ErrorState, Loading, Pinyin, Roll } from '../components/ui'
 import { formatInterval, hskLabel, meaningSenses, plural, reviewExample, splitOnWord, spreadSiblings } from '../lib/format'
 import { checkRecall, recordTime, suggestRating, usualTime } from '../lib/check'
+import { ClozeAnswer, ClozePrompt, OrderAnswer, OrderPrompt, ToneAnswer, type ExerciseAnswer } from './Exercises'
 import { celebrateToday } from '../lib/motion'
 import { isReady } from '../lib/queue'
 import './review.css'
@@ -28,11 +29,35 @@ interface Pending {
   dueAt: number
 }
 
-/** A typed answer, checked when the card turned over. */
+/** An answer the app checked when the card turned over. */
 interface Checked {
   answer: string
   correct: boolean
   suggested: Rating
+}
+
+/**
+ * How a card is shown and answered. Exercise cards without their content
+ * (no sentence fits any more) are shown as recognition cards.
+ */
+type Mode = 'recognition' | 'recall' | 'typed' | 'tones' | 'cloze' | 'order'
+
+function modeOf(card: QueueCard, typeAnswers: boolean): Mode {
+  if (card.type === 'recall') return typeAnswers ? 'typed' : 'recall'
+  if ((card.type === 'tones' || card.type === 'cloze' || card.type === 'order') && card.exercise?.kind === card.type) {
+    return card.type
+  }
+  return 'recognition'
+}
+
+/** What a wrong answer's line says before it. */
+const ANSWERED: Record<Mode, string> = {
+  recognition: '',
+  recall: '',
+  typed: 'You wrote',
+  tones: 'You picked',
+  cloze: 'You picked',
+  order: 'You put',
 }
 
 interface Stats {
@@ -99,7 +124,7 @@ export function ReviewScreen() {
   const card = cards?.[index]
   const finished = cards !== undefined && !card
   // Recall cards are typed and checked unless the deck turned that off (PRD R8).
-  const typed = card?.type === 'recall' && typeAnswers.get(card.deck_id) !== false
+  const mode: Mode = card ? modeOf(card, typeAnswers.get(card.deck_id) !== false) : 'recognition'
 
   // Waiting on learning cards: tick so the countdown and "ready" state update.
   useEffect(() => {
@@ -110,21 +135,27 @@ export function ReviewScreen() {
 
   const reveal = useCallback(() => setRevealed(true), [])
 
-  // Check a typed answer and turn the card. An empty answer just turns it,
-  // and the card is rated by hand as before.
+  // Turn the card with a checked answer, and suggest a rating from it.
   const check = useCallback(
-    (answer: string) => {
+    ({ answer, correct }: ExerciseAnswer) => {
       if (!card || revealed) return
-      if (answer.trim()) {
-        const ms = Date.now() - shownAt.current
-        const { correct } = checkRecall(answer, card.fields)
-        const suggested = suggestRating(correct, ms, usualTime(card.type))
-        if (correct) recordTime(card.type, ms)
-        setChecked({ answer: answer.trim(), correct, suggested })
-      }
+      const ms = Date.now() - shownAt.current
+      const suggested = suggestRating(correct, ms, usualTime(card.type))
+      if (correct) recordTime(card.type, ms)
+      setChecked({ answer, correct, suggested })
       setRevealed(true)
     },
     [card, revealed],
+  )
+
+  // A typed recall answer; an empty one just turns the card, rated by hand.
+  const checkTyped = useCallback(
+    (answer: string) => {
+      if (!card) return
+      if (!answer.trim()) return reveal()
+      check({ answer: answer.trim(), correct: checkRecall(answer, card.fields).correct })
+    },
+    [card, check, reveal],
   )
 
   const rate = useCallback(
@@ -132,7 +163,8 @@ export function ReviewScreen() {
       if (!card || !revealed) return
       const reviewedAt = new Date()
       const exercise: Exercise | undefined = checked && {
-        kind: 'recall',
+        kind: card.type as Exercise['kind'],
+        sentence_id: card.exercise?.sentence_id,
         answer: checked.answer,
         correct: checked.correct,
         suggested_rating: checked.suggested,
@@ -233,21 +265,15 @@ export function ReviewScreen() {
         card={card!}
         deckName={deckNames.get(card!.deck_id)}
         revealed={revealed}
-        typed={typed}
+        mode={mode}
         onReveal={reveal}
       />
       <div className="review-actions">
         {!revealed ? (
-          typed ? (
-            <AnswerForm key={card!.card_id + index} onCheck={check} onShow={reveal} />
-          ) : (
-            <button className="btn btn-primary btn-block" onClick={reveal}>
-              Show answer
-            </button>
-          )
+          <Answer key={card!.card_id + index} card={card!} mode={mode} onCheck={check} onTyped={checkTyped} onShow={reveal} />
         ) : (
           <>
-            {checked && <Verdict checked={checked} />}
+            {checked && <Verdict checked={checked} answered={ANSWERED[mode]} />}
             <div className="ratings" role="group" aria-label="How well did you remember it?">
               {RATINGS.map((r) => {
                 const primary = r.rating === (checked?.suggested ?? 3)
@@ -271,6 +297,39 @@ export function ReviewScreen() {
       </div>
     </main>
   )
+}
+
+/** The answer area under the card before it turns, by mode. */
+function Answer({
+  card,
+  mode,
+  onCheck,
+  onTyped,
+  onShow,
+}: {
+  card: QueueCard
+  mode: Mode
+  onCheck: (a: ExerciseAnswer) => void
+  onTyped: (answer: string) => void
+  onShow: () => void
+}) {
+  const ex = card.exercise as ExerciseContent
+  switch (mode) {
+    case 'typed':
+      return <AnswerForm onCheck={onTyped} onShow={onShow} />
+    case 'tones':
+      return <ToneAnswer pinyin={card.fields.pinyin ?? ''} exercise={ex} onCheck={onCheck} onShow={onShow} />
+    case 'cloze':
+      return <ClozeAnswer exercise={ex} onCheck={onCheck} onShow={onShow} />
+    case 'order':
+      return <OrderAnswer exercise={ex} onCheck={onCheck} onShow={onShow} />
+    default:
+      return (
+        <button className="btn btn-primary btn-block" onClick={onShow}>
+          Show answer
+        </button>
+      )
+  }
 }
 
 /**
@@ -321,13 +380,13 @@ function AnswerForm({ onCheck, onShow }: { onCheck: (answer: string) => void; on
 }
 
 /** Whether the typed answer was right; the suggested rating is the filled one. */
-function Verdict({ checked }: { checked: Checked }) {
+function Verdict({ checked, answered }: { checked: Checked; answered: string }) {
   return (
     <p className={`verdict ${checked.correct ? 'is-right' : 'is-wrong'}`} role="status">
       <span className="verdict-label">{checked.correct ? 'Right' : 'Not quite'}</span>
       {!checked.correct && (
         <span className="meta verdict-answer">
-          You wrote <span lang="zh">{checked.answer}</span>
+          {answered} <span lang="zh">{checked.answer}</span>
         </span>
       )}
     </p>
@@ -381,13 +440,13 @@ function CardView({
   card,
   deckName,
   revealed,
-  typed,
+  mode,
   onReveal,
 }: {
   card: QueueCard
   deckName?: string
   revealed: boolean
-  typed: boolean
+  mode: Mode
   onReveal: () => void
 }) {
   const [entry, setEntry] = useState<DictEntryDetail>()
@@ -401,8 +460,13 @@ function CardView({
   }, [card.entry_id])
 
   const f = card.fields
-  const recall = card.type === 'recall'
-  const example = entry && reviewExample(entry.examples, entry.simplified)
+  const recall = mode === 'recall' || mode === 'typed'
+  const ex = card.exercise
+  // A cloze or order card's own sentence is its example on the back.
+  const example =
+    (mode === 'cloze' || mode === 'order') && ex?.sentence
+      ? { zh: ex.sentence, en: ex.translation ?? null }
+      : entry && reviewExample(entry.examples, entry.simplified)
   const hsk = hskLabel(entry?.hsk_level)
 
   // A tap on the card turns it, as the Show answer button does, except on
@@ -422,10 +486,23 @@ function CardView({
             {recall ? (
               <>
                 <Senses meaning={f.meaning} definitions={entry?.definitions} prompt />
-                <p className="meta card-hint">{typed ? 'Type it in hanzi or pinyin' : 'Say or write it, then check'}</p>
+                <p className="meta card-hint">{mode === 'typed' ? 'Type it in hanzi or pinyin' : 'Say or write it, then check'}</p>
+              </>
+            ) : mode === 'cloze' ? (
+              <>
+                <ClozePrompt exercise={ex!} />
+                <p className="meta card-hint">Pick the missing word</p>
+              </>
+            ) : mode === 'order' ? (
+              <>
+                <OrderPrompt exercise={ex!} />
+                <p className="meta card-hint">Put the words in order</p>
               </>
             ) : (
-              <span className="hanzi card-hanzi">{f.hanzi}</span>
+              <>
+                <span className="hanzi card-hanzi">{f.hanzi}</span>
+                {mode === 'tones' && <p className="meta card-hint">Pick the tone of each syllable</p>}
+              </>
             )}
           </div>
 
@@ -439,7 +516,7 @@ function CardView({
                 {example && (
                   <figure className="example">
                     <blockquote className="example-zh hanzi">
-                      {splitOnWord(example.zh, entry!.simplified).map((p, i) =>
+                      {splitOnWord(example.zh, entry?.simplified ?? f.hanzi ?? '').map((p, i) =>
                         p.word ? (
                           <mark key={i} className="example-word">
                             {p.text}

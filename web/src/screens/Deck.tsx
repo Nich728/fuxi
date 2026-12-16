@@ -13,6 +13,16 @@ import './deck.css'
 
 const RETENTIONS = [0.8, 0.85, 0.9, 0.93, 0.95, 0.97]
 
+// The card types a deck can turn on, in the order cards are made
+// (SYSTEM_DESIGN §6.7). Recognition is always on: every word starts there.
+const CARD_TYPES = [
+  { type: 'recall', label: 'Recall', help: 'See the meaning, give the word' },
+  { type: 'tones', label: 'Tones', help: 'Pick the tone of each syllable' },
+  { type: 'cloze', label: 'Fill the gap', help: 'Pick the missing word in a sentence' },
+  { type: 'order', label: 'Word order', help: 'Put a sentence back together' },
+] as const
+const ORDER = ['recognition', 'recall', 'tones', 'cloze', 'order']
+
 export function DeckScreen({ id }: { id: string }) {
   const res = useResource(
     () =>
@@ -138,6 +148,33 @@ function DeckBody({
       )}
 
       <CsvImport deck={deck} onDone={reload} />
+
+      <h2 className="label section-label">Practice</h2>
+      <p className="meta section-help">Tones, Fill the gap and Word order start for a word once you know it for a week</p>
+      <div className="settings-list">
+        {CARD_TYPES.map((c) => (
+          <label key={c.type} className="setting">
+            <span>
+              {c.label}
+              <span className="meta setting-help">{c.help}</span>
+            </span>
+            <input
+              type="checkbox"
+              role="switch"
+              aria-label={c.label}
+              className="switch"
+              checked={deck.settings.card_types.includes(c.type)}
+              onChange={(e) => {
+                const on = new Set(deck.settings.card_types)
+                if (e.target.checked) on.add(c.type)
+                else on.delete(c.type)
+                on.add('recognition')
+                saveSettings({ card_types: ORDER.filter((t) => on.has(t)) })
+              }}
+            />
+          </label>
+        ))}
+      </div>
 
       <h2 className="label section-label">Settings</h2>
       <div className="settings-list">
