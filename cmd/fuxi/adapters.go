@@ -53,6 +53,20 @@ func (d studyDictionary) LevelWords(ctx context.Context, level int) ([]study.Dic
 	return out, nil
 }
 
+func (d studyDictionary) Sentences(ctx context.Context, entryIDs []int64) (map[int64][]study.Sentence, error) {
+	byEntry, err := d.svc.ExerciseSentences(ctx, entryIDs)
+	if err != nil {
+		return nil, err
+	}
+	out := make(map[int64][]study.Sentence, len(byEntry))
+	for id, ss := range byEntry {
+		for _, s := range ss {
+			out[id] = append(out[id], study.Sentence{ID: s.ID, ZH: s.ZH, EN: s.EN, Tokens: s.Tokens})
+		}
+	}
+	return out, nil
+}
+
 func toStudyEntry(e dictionary.Entry) study.DictEntry {
 	return study.DictEntry{ID: e.ID, Hanzi: e.Simplified, Pinyin: e.Pinyin, Meaning: strings.Join(e.Definitions, "; ")}
 }

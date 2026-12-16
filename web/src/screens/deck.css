@@ -126,3 +126,7 @@ select.setting-input {
     opacity: 0.2;
   }
 }
+
+.section-help {
+  margin: -4px 0 8px;
+}

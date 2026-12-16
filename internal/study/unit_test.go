@@ -91,22 +91,28 @@ func TestDeckSettings(t *testing.T) {
 }
 
 func TestCardTypesFor(t *testing.T) {
-	all := []string{Recognition, Recall, Tones, Cloze}
+	all := []string{Recognition, Recall, Tones, Cloze, Order}
+	word := Fields{Hanzi: "词典", Pinyin: "cídiǎn"}
+	both := map[string]bool{Cloze: true, Order: true}
 	tests := []struct {
 		kind  string
 		f     Fields
 		deck  []string
+		fits  map[string]bool
 		types []string
 	}{
-		{"word", Fields{}, all, []string{Recognition, Recall, Tones}},
-		{"word", Fields{}, []string{Cloze}, []string{Recognition}},
-		{"sentence", Fields{}, all, []string{Recognition}},
-		{"sentence", Fields{Cloze: "我{{c1::喜欢}}你"}, all, []string{Recognition, Cloze}},
-		{"sentence", Fields{Cloze: "x"}, []string{Recall}, []string{Recognition}},
+		{"word", word, all, both, []string{Recognition, Recall, Tones, Cloze, Order}},
+		{"word", word, all, map[string]bool{Cloze: true}, []string{Recognition, Recall, Tones, Cloze}},
+		{"word", word, all, nil, []string{Recognition, Recall, Tones}},
+		{"word", Fields{Hanzi: "猫"}, all, nil, []string{Recognition, Recall}}, // no pinyin, no tones card
+		{"word", word, []string{Cloze}, nil, []string{Recognition}},
+		{"sentence", Fields{}, all, both, []string{Recognition}},
+		{"sentence", Fields{Cloze: "我{{c1::喜欢}}你"}, all, nil, []string{Recognition, Cloze}},
+		{"sentence", Fields{Cloze: "x"}, []string{Recall}, nil, []string{Recognition}},
 	}
 	for _, tt := range tests {
-		if got := cardTypesFor(tt.kind, tt.f, tt.deck); !slices.Equal(got, tt.types) {
-			t.Errorf("%s %v %v = %v, want %v", tt.kind, tt.f, tt.deck, got, tt.types)
+		if got := cardTypesFor(tt.kind, tt.f, tt.deck, tt.fits); !slices.Equal(got, tt.types) {
+			t.Errorf("%s %v %v %v = %v, want %v", tt.kind, tt.f, tt.deck, tt.fits, got, tt.types)
 		}
 	}
 }

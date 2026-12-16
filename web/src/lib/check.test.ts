@@ -1,5 +1,16 @@
 import { beforeEach, describe, expect, it } from 'vitest'
-import { checkRecall, numbersToMarks, pinyinKey, recordTime, suggestRating, usualTime } from './check'
+import {
+  checkOrder,
+  checkRecall,
+  checkTones,
+  numbersToMarks,
+  pinyinKey,
+  recordTime,
+  suggestRating,
+  toneSyllables,
+  usualTime,
+  withTone,
+} from './check'
 
 describe('numbersToMarks', () => {
   it.each([
@@ -68,5 +79,40 @@ describe('usualTime', () => {
     recordTime('recall', 4000)
     expect(usualTime('recall')).toBe(3000)
     expect(usualTime('tones')).toBeUndefined()
+  })
+})
+
+describe('tones', () => {
+  it('splits a reading into syllables with their tones', () => {
+    expect(toneSyllables('cídiǎn')).toEqual([
+      { base: 'ci', tone: 2 },
+      { base: 'dian', tone: 3 },
+    ])
+    expect(toneSyllables('lǜ shī')).toEqual([
+      { base: 'lü', tone: 4 },
+      { base: 'shi', tone: 1 },
+    ])
+    expect(toneSyllables('xièxie')[1]).toEqual({ base: 'xie', tone: 0 })
+  })
+  it('writes a syllable with a tone', () => {
+    expect(withTone('dian', 3)).toBe('diǎn')
+    expect(withTone('lü', 4)).toBe('lǜ')
+    expect(withTone('xie', 0)).toBe('xie')
+  })
+  it('accepts any reading of the word', () => {
+    expect(checkTones([2, 3], 'cídiǎn', ['cídiǎn'])).toBe(true)
+    expect(checkTones([2, 4], 'cídiǎn', ['cídiǎn'])).toBe(false)
+    expect(checkTones([0], 'de', ['de', 'dī', 'dí', 'dì'])).toBe(true)
+    expect(checkTones([3], 'de', ['de', 'dī', 'dí', 'dì'])).toBe(false)
+    expect(checkTones([4], 'de', ['de', 'dī', 'dí', 'dì'])).toBe(false) // dì is another syllable
+    expect(checkTones([3, 0], 'le', ['le', 'lè'])).toBe(false)
+    expect(checkTones([4], 'le', ['le', 'lè'])).toBe(true)
+  })
+})
+
+describe('checkOrder', () => {
+  it('compares the sentence, not the token positions', () => {
+    expect(checkOrder(['我', '有', '词典'], '我有词典')).toBe(true)
+    expect(checkOrder(['有', '我', '词典'], '我有词典')).toBe(false)
   })
 })

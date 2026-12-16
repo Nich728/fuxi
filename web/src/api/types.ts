@@ -45,6 +45,8 @@ export interface DeckSettings {
   desired_retention: number
   /** Recall cards are answered by typing, and the app checks (PRD R8). */
   type_answers: boolean
+  /** Days the word's interval must reach before tones, cloze or order cards start (§6.7). */
+  unlock_days?: Partial<Record<'tones' | 'cloze' | 'order', number>>
 }
 
 export interface Deck {
@@ -109,6 +111,8 @@ export interface QueueCard {
   entry_id: number | null
   fields: Fields
   preview: RatingPreview
+  /** Content of a tones, cloze or order card; missing means show it as recognition. */
+  exercise?: ExerciseContent
 }
 
 export interface Queue {
@@ -175,4 +179,21 @@ export interface Exercise {
   correct: boolean
   suggested_rating: Rating
   checker: 'app' | 'ai' | 'self'
+}
+
+/** What the queue sends to show and check an exercise card (SYSTEM_DESIGN §6.7). */
+export interface ExerciseContent {
+  kind: 'tones' | 'cloze' | 'order'
+  /** Tones: accepted readings, the note's own first. */
+  readings?: string[]
+  sentence_id?: number
+  sentence?: string
+  translation?: string
+  /** Cloze: the sentence around the gap, and four choices. */
+  before?: string
+  after?: string
+  choices?: string[]
+  /** Order: the sentence's words, shuffled. */
+  tokens?: string[]
+  answer: string
 }

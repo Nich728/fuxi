@@ -123,3 +123,42 @@ export function recordTime(cardType: string, ms: number): void {
     // Private mode or a full store: suggestions just stay at Good.
   }
 }
+
+/** A syllable to give a tone to: its letters without a mark, and its tone (0 neutral). */
+export interface ToneSyllable {
+  base: string
+  tone: 0 | 1 | 2 | 3 | 4
+}
+
+/** The syllables of a pinyin reading, for a tones card: "cídiǎn" → ci 2, dian 3. */
+export function toneSyllables(pinyin: string): ToneSyllable[] {
+  return syllables(numbersToMarks(pinyin))
+    .filter((s) => /\p{L}/u.test(s.text))
+    .map((s) => ({ base: s.text.normalize('NFD').replace(/[\u0300\u0301\u0304\u030c]/g, '').normalize('NFC'), tone: s.tone }))
+}
+
+/** A syllable written with a tone: ci, 2 → cí; 0 leaves it unmarked. */
+export function withTone(base: string, tone: number): string {
+  return tone === 0 ? base : numbersToMarks(base + tone)
+}
+
+/**
+ * Checks the tones picked for the syllables shown against every accepted
+ * reading of the word (a 多音字 has several, SYSTEM_DESIGN §6.7). Only
+ * readings with the same syllables count: 的 is de or dì, so dè is wrong.
+ */
+export function checkTones(picked: number[], shown: string, readings: string[]): boolean {
+  const bases = toneSyllables(shown).map((s) => s.base.toLowerCase())
+  return readings.some((r) => {
+    const syl = toneSyllables(r)
+    return (
+      syl.length === picked.length &&
+      syl.every((s, i) => s.base.toLowerCase() === bases[i] && s.tone === picked[i])
+    )
+  })
+}
+
+/** Checks a sentence put back in order. Equal words may swap places. */
+export function checkOrder(tokens: string[], answer: string): boolean {
+  return tokens.join('') === answer
+}

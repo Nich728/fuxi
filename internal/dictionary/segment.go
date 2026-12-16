@@ -7,6 +7,7 @@ import "unicode"
 // forms, because Tatoeba has sentences in each.
 type Segmenter struct {
 	words  map[string]int64 // headword → chosen entry id
+	trad   map[string]bool  // headwords written only in traditional script
 	maxLen int              // longest headword, in runes
 }
 
@@ -56,9 +57,16 @@ func NewSegmenter(entries []SegmentEntry) *Segmenter {
 		consider(e.Simplified, cand{e, true})
 		consider(e.Traditional, cand{e, false})
 	}
-	s := &Segmenter{words: make(map[string]int64, len(best))}
+	simplified := make(map[string]bool, len(entries))
+	for _, e := range entries {
+		simplified[e.Simplified] = true
+	}
+	s := &Segmenter{words: make(map[string]int64, len(best)), trad: map[string]bool{}}
 	for w, c := range best {
 		s.words[w] = c.e.ID
+		if !simplified[w] {
+			s.trad[w] = true
+		}
 		if n := len([]rune(w)); n > s.maxLen {
 			s.maxLen = n
 		}
@@ -101,4 +109,37 @@ func (s *Segmenter) Segment(text string) []int64 {
 		i += matched
 	}
 	return ids
+}
+
+// Tokens splits a sentence into its words for a sentence-order exercise
+// (SYSTEM_DESIGN §6.7), by the same greedy longest match as Segment. A
+// character the dictionary doesn't know is a word of its own. Punctuation
+// and spaces are dropped. ok is false when the sentence can't be used:
+// it has Latin letters or digits, or words found only in traditional script.
+func (s *Segmenter) Tokens(text string) (tokens []string, ok bool) {
+	runes := []rune(text)
+	for i := 0; i < len(runes); {
+		r := runes[i]
+		if !unicode.Is(unicode.Han, r) {
+			if unicode.IsLetter(r) || unicode.IsDigit(r) {
+				return nil, false
+			}
+			i++
+			continue
+		}
+		n := 1
+		for m := min(s.maxLen, len(runes)-i); m >= 1; m-- {
+			if _, found := s.words[string(runes[i:i+m])]; found {
+				n = m
+				break
+			}
+		}
+		w := string(runes[i : i+n])
+		if s.trad[w] {
+			return nil, false
+		}
+		tokens = append(tokens, w)
+		i += n
+	}
+	return tokens, true
 }
