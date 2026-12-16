@@ -168,7 +168,21 @@ func (s *Service) UpdateDeck(ctx context.Context, userID, id uuid.UUID, name *st
 	if err != nil {
 		return Deck{}, fmt.Errorf("update deck: %w", err)
 	}
-	return toDeck(row.ID, row.Name, row.Settings, cur.NoteCount, row.CreatedAt)
+	deck, err := toDeck(row.ID, row.Name, row.Settings, cur.NoteCount, row.CreatedAt)
+	if err != nil {
+		return Deck{}, err
+	}
+	// Turning a card type on gives the deck's words that card (§6.7).
+	var added []string
+	for _, t := range deck.Settings.CardTypes {
+		if !slices.Contains(cur.Settings.CardTypes, t) {
+			added = append(added, t)
+		}
+	}
+	if err := s.addCardTypes(ctx, userID, deck, added); err != nil {
+		return Deck{}, err
+	}
+	return deck, nil
 }
 
 // DeleteDeck deletes a deck with its notes and cards. The review log is
@@ -321,21 +335,33 @@ func (s *Service) insertNote(ctx context.Context, q *studydb.Queries, userID uui
 		return nil, fmt.Errorf("insert note: %w", err)
 	}
 	note := toNote(row)
-	for _, t := range cardTypesFor(n.Kind, n.Fields, deck.Settings.CardTypes) {
-		id := CardID(n.ID, t)
-		if err := q.InsertCard(ctx, studydb.InsertCardParams{
-			ID: id, UserID: userID, NoteID: n.ID, CardType: t, FieldHlc: []byte("{}"), CreatedAt: now,
-		}); err != nil {
-			return nil, fmt.Errorf("insert card: %w", err)
+	fits, err := s.noteFits(ctx, n, deck.Settings.CardTypes)
+	if err != nil {
+		return nil, err
+	}
+	for _, t := range cardTypesFor(n.Kind, n.Fields, deck.Settings.CardTypes, fits) {
+		if err := insertCard(ctx, q, userID, deck.ID, n.ID, t, paramsVersion, now); err != nil {
+			return nil, err
 		}
-		if err := q.InsertCardState(ctx, studydb.InsertCardStateParams{
-			CardID: id, UserID: userID, DeckID: deck.ID, DueAt: now, ParamsVersion: int32(paramsVersion),
-		}); err != nil {
-			return nil, fmt.Errorf("insert card state: %w", err)
-		}
-		note.Cards = append(note.Cards, Card{ID: id, Type: t, State: "new", DueAt: now.UTC()})
+		note.Cards = append(note.Cards, Card{ID: CardID(n.ID, t), Type: t, State: "new", DueAt: now.UTC()})
 	}
 	return &note, nil
+}
+
+// insertCard writes a new card and its new card state; an existing one is kept.
+func insertCard(ctx context.Context, q *studydb.Queries, userID, deckID, noteID uuid.UUID, cardType string, paramsVersion int, now time.Time) error {
+	id := CardID(noteID, cardType)
+	if err := q.InsertCard(ctx, studydb.InsertCardParams{
+		ID: id, UserID: userID, NoteID: noteID, CardType: cardType, FieldHlc: []byte("{}"), CreatedAt: now,
+	}); err != nil {
+		return fmt.Errorf("insert card: %w", err)
+	}
+	if err := q.InsertCardState(ctx, studydb.InsertCardStateParams{
+		CardID: id, UserID: userID, DeckID: deckID, DueAt: now, ParamsVersion: int32(paramsVersion),
+	}); err != nil {
+		return fmt.Errorf("insert card state: %w", err)
+	}
+	return nil
 }
 
 func (s *Service) existingNote(ctx context.Context, userID, id uuid.UUID) (Note, error) {

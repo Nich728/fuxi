@@ -379,3 +379,104 @@ span.dot-seal {
   gap: 10px;
   width: 100%;
 }
+
+/* Exercise cards: tones, cloze and order (SYSTEM_DESIGN §6.7). */
+.exercise-answer {
+  display: grid;
+  gap: 12px;
+}
+
+.tone-row {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 4px;
+}
+
+.tone-choice,
+.order-token {
+  min-height: 44px;
+  border: 1px solid var(--rule);
+  border-radius: var(--radius);
+  background: transparent;
+  color: var(--ink);
+  font-size: 16px;
+  transition:
+    transform 120ms var(--ease-out),
+    background-color 160ms var(--ease-out),
+    border-color 160ms var(--ease-out);
+  touch-action: manipulation;
+}
+
+.tone-choice:active,
+.order-token:active {
+  transform: scale(0.96);
+}
+
+.tone-choice.is-picked {
+  border-color: var(--jade);
+  background: var(--jade);
+  color: var(--on-jade);
+}
+
+.cloze-choices {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
+.cloze-choice {
+  min-height: 56px;
+  font-size: 24px;
+}
+
+.exercise-prompt {
+  display: grid;
+  gap: 8px;
+}
+
+.cloze-sentence {
+  margin: 0;
+  font-size: 24px;
+  line-height: 1.6;
+}
+
+.cloze-gap {
+  display: inline-block;
+  width: 2.4em;
+  margin: 0 0.12em;
+  border-bottom: 2px solid var(--ink-mid);
+}
+
+.exercise-translation {
+  margin: 0;
+  color: var(--ink-mid);
+}
+
+.order-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  min-height: 56px;
+  padding-bottom: 8px;
+  border-bottom: 1px solid var(--rule);
+}
+
+.order-pool {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.order-token {
+  padding: 0 12px;
+  font-size: 20px;
+}
+
+.order-token.is-placed {
+  border-color: var(--ink-mid);
+}
+
+.order-token:disabled {
+  opacity: 0.2;
+}

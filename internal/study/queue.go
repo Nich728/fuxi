@@ -30,6 +30,8 @@ type QueueCard struct {
 	// now, so the rating buttons can show their intervals (design system:
 	// review screen). The client formats them relative to the time it shows.
 	Preview RatingPreview `json:"preview"`
+	// Exercise is the content of a tones, cloze or order card (§6.7).
+	Exercise *ExerciseContent `json:"exercise,omitempty"`
 
 	state scheduling.State // for Preview
 }
@@ -104,6 +106,9 @@ func (s *Service) Queue(ctx context.Context, p principal.Principal, deckID *uuid
 	}
 
 	if err := s.preview(ctx, p.UserID, q.Due, q.New); err != nil {
+		return Queue{}, err
+	}
+	if err := s.attachExercises(ctx, p.UserID, q.Due, q.New); err != nil {
 		return Queue{}, err
 	}
 	return q, nil
