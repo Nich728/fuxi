@@ -43,6 +43,8 @@ export interface DeckSettings {
   new_per_day: number
   card_types: string[]
   desired_retention: number
+  /** Recall cards are answered by typing, and the app checks (PRD R8). */
+  type_answers: boolean
 }
 
 export interface Deck {
@@ -96,7 +98,7 @@ export interface RatingPreview {
 
 export interface QueueCard {
   card_id: string
-  type: 'recognition' | 'recall' | 'tones' | 'cloze'
+  type: 'recognition' | 'recall' | 'tones' | 'cloze' | 'order'
   state: CardState
   due_at: string
   reps: number
@@ -163,4 +165,14 @@ export interface Job {
   attempts: number
   error?: string
   result?: ImportResult
+}
+
+/** A checked answer, stored with its review (SYSTEM_DESIGN §6.7, FR-X-6). */
+export interface Exercise {
+  kind: 'recall' | 'tones' | 'cloze' | 'order'
+  sentence_id?: number
+  answer: string
+  correct: boolean
+  suggested_rating: Rating
+  checker: 'app' | 'ai' | 'self'
 }

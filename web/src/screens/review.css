@@ -275,21 +275,68 @@ body:has(.review) {
   color: var(--ink-soft);
 }
 
-/* Only Good is filled; cinnabar is reserved for Again. */
-.rating-good {
+/* One rating is filled: Good, or the one a checked answer suggests.
+   Cinnabar is reserved for Again. */
+.rating.is-primary {
   background: var(--jade);
   color: var(--on-jade);
 }
 
-.rating-good:active {
-  background: var(--jade);
-}
-
-.rating-good .rating-interval {
+.rating.is-primary .rating-interval {
   color: var(--on-jade);
 }
 
 .rating-again .rating-label {
+  color: var(--cinnabar);
+}
+
+.rating-again.is-primary {
+  background: var(--cinnabar);
+}
+
+.rating-again.is-primary .rating-label,
+.rating-again.is-primary .rating-interval {
+  color: var(--on-cinnabar);
+}
+
+/* Typed answers (recall cards with Type answers on). */
+.answer-form {
+  display: grid;
+  gap: 12px;
+}
+
+.answer-input {
+  font-size: 20px;
+}
+
+.answer-buttons {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 8px;
+}
+
+.answer-buttons .btn {
+  white-space: nowrap;
+}
+
+.verdict {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 12px;
+  margin: 0 0 12px;
+  animation: fade-in 180ms var(--ease-out);
+}
+
+.verdict-label {
+  font-weight: 600;
+}
+
+.verdict.is-right .verdict-label {
+  color: var(--jade);
+}
+
+.verdict.is-wrong .verdict-label {
   color: var(--cinnabar);
 }
 

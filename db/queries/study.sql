@@ -131,7 +131,7 @@ ORDER BY CASE c.card_type WHEN 'recognition' THEN 0 WHEN 'recall' THEN 1 WHEN 't
 
 -- name: GetCardForReview :one
 -- The card with what a review needs: its deck's settings and creation time.
-SELECT c.id, c.created_at, n.deck_id, d.settings AS deck_settings
+SELECT c.id, c.card_type, c.created_at, n.deck_id, d.settings AS deck_settings
 FROM cards c
 JOIN notes n ON n.id = c.note_id
 JOIN decks d ON d.id = n.deck_id
@@ -163,8 +163,8 @@ UPDATE card_states SET suspended = $3 WHERE card_id = $1 AND user_id = $2;
 -- Reviews (append-only, ADR-0003) ---------------------------------------
 
 -- name: InsertReviewLog :one
-INSERT INTO review_logs (id, user_id, card_id, rating, reviewed_at, duration_ms, device_id, received_at)
-VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+INSERT INTO review_logs (id, user_id, card_id, rating, reviewed_at, duration_ms, device_id, received_at, exercise)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
 ON CONFLICT (id) DO NOTHING
 RETURNING id;
 

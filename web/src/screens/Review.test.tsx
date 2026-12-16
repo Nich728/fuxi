@@ -8,7 +8,7 @@ import { ReviewScreen } from './Review'
 const deck = {
   id: 'd1',
   name: 'HSK 1',
-  settings: { new_per_day: 20, card_types: ['recognition', 'recall'], desired_retention: 0.9 },
+  settings: { new_per_day: 20, card_types: ['recognition', 'recall'], desired_retention: 0.9, type_answers: true },
   note_count: 2,
   created_at: '',
 }
@@ -183,6 +183,62 @@ describe('ReviewScreen', () => {
     await user.click(await screen.findByRole('button', { name: /more meanings/ }))
     expect(screen.queryByText('道')).not.toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Show answer' })).toBeInTheDocument()
+  })
+
+  it('checks a typed answer, suggests a rating and sends what was chosen', async () => {
+    const { calls } = fakeApi({
+      'GET /study/queue': () => queueOf(card('c1', '词典', 'recall'), card('c2', '词典', 'recall')),
+      'GET /decks': () => ({ decks: [deck] }),
+      'POST /reviews': (c) => reviewed((c.body as { card_id: string }).card_id),
+    })
+    const posts = () => calls.filter((c) => c.method === 'POST').map((c) => c.body as Record<string, unknown>)
+    const user = userEvent.setup()
+    renderAt('/review', <ReviewScreen />)
+
+    // A wrong tone: Again is suggested (filled), the learner picks Hard.
+    expect(await screen.findByText('Type it in hanzi or pinyin')).toBeInTheDocument()
+    await user.type(screen.getByLabelText('Your answer'), 'ci2 dian4{Enter}')
+    expect(screen.getByText('Not quite')).toBeInTheDocument()
+    expect(screen.getByText('ci2 dian4')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /Again.*suggested/ })).toHaveClass('is-primary')
+    expect(screen.getByRole('button', { name: /Good/ })).not.toHaveClass('is-primary')
+    await user.click(screen.getByRole('button', { name: /Hard/ }))
+    await waitFor(() => expect(posts()).toHaveLength(1))
+    expect(posts()[0]).toMatchObject({
+      card_id: 'c1',
+      rating: 2,
+      exercise: { kind: 'recall', answer: 'ci2 dian4', correct: false, suggested_rating: 1, checker: 'app' },
+    })
+
+    // Right in hanzi: Good is suggested and Enter takes it.
+    await user.type(await screen.findByLabelText('Your answer'), '词典')
+    await user.click(screen.getByRole('button', { name: 'Check' }))
+    expect(screen.getByText('Right')).toBeInTheDocument()
+    await user.keyboard('{Enter}')
+    await waitFor(() => expect(posts()).toHaveLength(2))
+    expect(posts()[1]).toMatchObject({ card_id: 'c2', rating: 3, exercise: { correct: true, suggested_rating: 3 } })
+  })
+
+  it('rates by hand when the answer is skipped or the deck has typing off', async () => {
+    const { calls } = fakeApi({
+      'GET /study/queue': () => queueOf(card('c1', '词典', 'recall'), { ...card('c2', '你好', 'recall'), deck_id: 'd2' }),
+      'GET /decks': () => ({ decks: [deck, { ...deck, id: 'd2', settings: { ...deck.settings, type_answers: false } }] }),
+      'POST /reviews': (c) => reviewed((c.body as { card_id: string }).card_id),
+    })
+    const user = userEvent.setup()
+    renderAt('/review', <ReviewScreen />)
+
+    // Show answer skips typing: no verdict, Good is filled, no exercise sent.
+    await user.click(await screen.findByRole('button', { name: 'Show answer' }))
+    expect(screen.queryByText('Right')).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /Good/ })).toHaveClass('is-primary')
+    await user.click(screen.getByRole('button', { name: /Easy/ }))
+
+    // The second deck doesn't type answers.
+    expect(await screen.findByText('Say or write it, then check')).toBeInTheDocument()
+    expect(screen.queryByLabelText('Your answer')).not.toBeInTheDocument()
+    await waitFor(() => expect(calls.filter((c) => c.method === 'POST')).toHaveLength(1))
+    expect(calls.find((c) => c.method === 'POST')!.body).not.toHaveProperty('exercise')
   })
 
   it('says when nothing is due', async () => {

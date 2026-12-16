@@ -2,9 +2,12 @@ package study
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
+	"slices"
 	"time"
+	"unicode/utf8"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
@@ -21,6 +24,42 @@ type NewReview struct {
 	ReviewedAt time.Time `json:"reviewed_at"`
 	DurationMs *int32    `json:"duration_ms"`
 	DeviceID   uuid.UUID `json:"device_id"`
+	// Exercise is what was answered when the card was checked (SYSTEM_DESIGN
+	// §6.7, PRD FR-X-6); nil for a self-rated card. It's stored with the
+	// review but never read by Replay: only Rating reaches FSRS (ADR-0019).
+	Exercise *Exercise `json:"exercise,omitempty"`
+}
+
+// Exercise records a checked answer.
+type Exercise struct {
+	Kind            string `json:"kind"`                  // the card type answered: recall, tones, cloze, order
+	SentenceID      *int64 `json:"sentence_id,omitempty"` // the Tatoeba sentence, for cloze and order
+	Answer          string `json:"answer"`                // what the learner gave
+	Correct         bool   `json:"correct"`
+	SuggestedRating int    `json:"suggested_rating"` // what the check suggested; Rating is what was chosen
+	Checker         string `json:"checker"`          // app | ai | self
+}
+
+// exerciseKinds are the card types that can be answered and checked.
+var exerciseKinds = []string{Recall, Tones, Cloze, Order}
+
+func (e *Exercise) validate(cardType string) error {
+	if !slices.Contains(exerciseKinds, e.Kind) {
+		return invalid("exercise.kind must be one of recall, tones, cloze, order")
+	}
+	if e.Kind != cardType {
+		return invalid("exercise.kind %q doesn't match the card's type %q", e.Kind, cardType)
+	}
+	if utf8.RuneCountInString(e.Answer) > 500 {
+		return invalid("exercise.answer longer than 500 characters")
+	}
+	if e.SuggestedRating < scheduling.Again || e.SuggestedRating > scheduling.Easy {
+		return invalid("exercise.suggested_rating must be 1–4")
+	}
+	if !slices.Contains([]string{"app", "ai", "self"}, e.Checker) {
+		return invalid("exercise.checker must be app, ai or self")
+	}
+	return nil
 }
 
 // maxClockAhead is how far in the future a device's review time may be.
@@ -89,6 +128,15 @@ func (s *Service) SubmitReview(ctx context.Context, userID uuid.UUID, in NewRevi
 	if !ok {
 		return ReviewResult{}, invalid("unknown device_id; register it with PUT /v1/devices/{id}")
 	}
+	var exercise []byte
+	if in.Exercise != nil {
+		if err := in.Exercise.validate(card.CardType); err != nil {
+			return ReviewResult{}, err
+		}
+		if exercise, err = json.Marshal(in.Exercise); err != nil {
+			return ReviewResult{}, err
+		}
+	}
 	deck, err := parseDeckSettings(card.DeckSettings)
 	if err != nil {
 		return ReviewResult{}, err
@@ -104,6 +152,7 @@ func (s *Service) SubmitReview(ctx context.Context, userID uuid.UUID, in NewRevi
 		_, err := q.InsertReviewLog(ctx, studydb.InsertReviewLogParams{
 			ID: in.ID, UserID: userID, CardID: in.CardID, Rating: int16(in.Rating),
 			ReviewedAt: in.ReviewedAt, DurationMs: in.DurationMs, DeviceID: in.DeviceID, ReceivedAt: now,
+			Exercise: exercise,
 		})
 		if errors.Is(err, pgx.ErrNoRows) {
 			return s.duplicateReview(ctx, q, userID, in, &res)

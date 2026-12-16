@@ -35,9 +35,10 @@ const (
 	Recall      = "recall"      // meaning → hanzi
 	Tones       = "tones"       // hanzi → pinyin with tones
 	Cloze       = "cloze"       // sentence with a gap
+	Order       = "order"       // a sentence's words, shuffled, put back in order
 )
 
-var cardTypes = []string{Recognition, Recall, Tones, Cloze}
+var cardTypes = []string{Recognition, Recall, Tones, Cloze, Order}
 
 // Origins say how a note was created (SYSTEM_DESIGN §4.3).
 var (
@@ -52,11 +53,18 @@ type DeckSettings struct {
 	NewPerDay        int      `json:"new_per_day"`       // PRD R4
 	CardTypes        []string `json:"card_types"`        // PRD R6
 	DesiredRetention float64  `json:"desired_retention"` // PRD FR-R-1: 0.80–0.97
+	// TypeAnswers has recall cards answered by typing the hanzi or pinyin,
+	// which the app checks (PRD R8, FR-X-5). Decks saved before it existed
+	// get the default, on.
+	TypeAnswers bool `json:"type_answers"`
 }
 
 // DefaultDeckSettings are used for fields a new deck doesn't set.
 func DefaultDeckSettings() DeckSettings {
-	return DeckSettings{NewPerDay: 20, CardTypes: []string{Recognition, Recall}, DesiredRetention: scheduling.DefaultRetention}
+	return DeckSettings{
+		NewPerDay: 20, CardTypes: []string{Recognition, Recall}, DesiredRetention: scheduling.DefaultRetention,
+		TypeAnswers: true,
+	}
 }
 
 // DeckSettingsPatch overrides some settings; nil fields are kept.
@@ -64,6 +72,7 @@ type DeckSettingsPatch struct {
 	NewPerDay        *int     `json:"new_per_day"`
 	CardTypes        []string `json:"card_types"`
 	DesiredRetention *float64 `json:"desired_retention"`
+	TypeAnswers      *bool    `json:"type_answers"`
 }
 
 func (s DeckSettings) apply(p *DeckSettingsPatch) (DeckSettings, error) {
@@ -78,6 +87,9 @@ func (s DeckSettings) apply(p *DeckSettingsPatch) (DeckSettings, error) {
 	}
 	if p.DesiredRetention != nil {
 		s.DesiredRetention = *p.DesiredRetention
+	}
+	if p.TypeAnswers != nil {
+		s.TypeAnswers = *p.TypeAnswers
 	}
 	return s, s.validate()
 }

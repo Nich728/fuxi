@@ -307,7 +307,7 @@ func (q *Queries) DeleteNoteCards(ctx context.Context, arg DeleteNoteCardsParams
 }
 
 const getCardForReview = `-- name: GetCardForReview :one
-SELECT c.id, c.created_at, n.deck_id, d.settings AS deck_settings
+SELECT c.id, c.card_type, c.created_at, n.deck_id, d.settings AS deck_settings
 FROM cards c
 JOIN notes n ON n.id = c.note_id
 JOIN decks d ON d.id = n.deck_id
@@ -321,6 +321,7 @@ type GetCardForReviewParams struct {
 
 type GetCardForReviewRow struct {
 	ID           uuid.UUID
+	CardType     string
 	CreatedAt    time.Time
 	DeckID       uuid.UUID
 	DeckSettings json.RawMessage
@@ -332,6 +333,7 @@ func (q *Queries) GetCardForReview(ctx context.Context, arg GetCardForReviewPara
 	var i GetCardForReviewRow
 	err := row.Scan(
 		&i.ID,
+		&i.CardType,
 		&i.CreatedAt,
 		&i.DeckID,
 		&i.DeckSettings,
@@ -594,8 +596,8 @@ func (q *Queries) InsertNote(ctx context.Context, arg InsertNoteParams) (Note, e
 
 const insertReviewLog = `-- name: InsertReviewLog :one
 
-INSERT INTO review_logs (id, user_id, card_id, rating, reviewed_at, duration_ms, device_id, received_at)
-VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+INSERT INTO review_logs (id, user_id, card_id, rating, reviewed_at, duration_ms, device_id, received_at, exercise)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
 ON CONFLICT (id) DO NOTHING
 RETURNING id
 `
@@ -609,6 +611,7 @@ type InsertReviewLogParams struct {
 	DurationMs *int32
 	DeviceID   uuid.UUID
 	ReceivedAt time.Time
+	Exercise   []byte
 }
 
 // Reviews (append-only, ADR-0003) ---------------------------------------
@@ -622,6 +625,7 @@ func (q *Queries) InsertReviewLog(ctx context.Context, arg InsertReviewLogParams
 		arg.DurationMs,
 		arg.DeviceID,
 		arg.ReceivedAt,
+		arg.Exercise,
 	)
 	var id uuid.UUID
 	err := row.Scan(&id)
