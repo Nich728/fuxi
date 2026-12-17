@@ -482,11 +482,11 @@ func TestAuthorization(t *testing.T) {
 		// Bob marking a word only writes his own row: Alice's cards for it stay as they were.
 		"PUT /v1/knowledge/{id}": {{"PUT", "/v1/knowledge/" + itoa(cidian), map[string]any{"status": "known"}, 200}},
 		// Alice knows 猫; Bob doesn't, so there is nothing of his to remove.
-		"DELETE /v1/knowledge/{id}":       {{"DELETE", "/v1/knowledge/" + itoa(mao), nil, 404}},
+		"DELETE /v1/knowledge/{id}": {{"DELETE", "/v1/knowledge/" + itoa(mao), nil, 404}},
 		// Bob has no level of his own; Alice's isn't his to read.
 		"GET /v1/learner/profile": {{"GET", "/v1/learner/profile", nil, 200}},
 		// Setting his level only writes his own profile.
-		"PUT /v1/learner/profile/level": {{"PUT", "/v1/learner/profile/level", map[string]any{"band": 1}, 200}},
+		"PUT /v1/learner/profile/level":   {{"PUT", "/v1/learner/profile/level", map[string]any{"band": 1}, 200}},
 		"GET /v1/push/key":                {{"GET", "/v1/push/key", nil, 200}},
 		"GET /v1/push/subscriptions/{id}": {{"GET", "/v1/push/subscriptions/" + aPush, nil, 404}},
 		// Bob can't take over Alice's subscription id to change her reminder.
