@@ -326,7 +326,7 @@ func (q *Queries) DeleteNoteCards(ctx context.Context, arg DeleteNoteCardsParams
 }
 
 const getCardForReview = `-- name: GetCardForReview :one
-SELECT c.id, c.card_type, c.created_at, n.deck_id, d.settings AS deck_settings
+SELECT c.id, c.card_type, c.created_at, n.deck_id, n.entry_id, d.settings AS deck_settings
 FROM cards c
 JOIN notes n ON n.id = c.note_id
 JOIN decks d ON d.id = n.deck_id
@@ -343,6 +343,7 @@ type GetCardForReviewRow struct {
 	CardType     string
 	CreatedAt    time.Time
 	DeckID       uuid.UUID
+	EntryID      *int64
 	DeckSettings json.RawMessage
 }
 
@@ -355,6 +356,7 @@ func (q *Queries) GetCardForReview(ctx context.Context, arg GetCardForReviewPara
 		&i.CardType,
 		&i.CreatedAt,
 		&i.DeckID,
+		&i.EntryID,
 		&i.DeckSettings,
 	)
 	return i, err
@@ -1199,6 +1201,53 @@ func (q *Queries) NoteOwner(ctx context.Context, id uuid.UUID) (uuid.UUID, error
 	var user_id uuid.UUID
 	err := row.Scan(&user_id)
 	return user_id, err
+}
+
+const recognitionEvidence = `-- name: RecognitionEvidence :many
+SELECT n.entry_id::bigint AS entry_id, cs.stability,
+       (SELECT rl.rating FROM review_logs rl WHERE rl.card_id = c.id
+        ORDER BY rl.reviewed_at DESC, rl.id DESC LIMIT 1)::smallint AS last_rating
+FROM cards c
+JOIN notes n ON n.id = c.note_id
+JOIN card_states cs ON cs.card_id = c.id
+WHERE c.user_id = $1 AND c.card_type = 'recognition'
+  AND c.deleted_hlc IS NULL AND n.deleted_hlc IS NULL
+  AND n.entry_id IS NOT NULL AND NOT cs.suspended AND cs.reps > 0
+  AND ($2::bigint[] IS NULL OR n.entry_id = ANY($2::bigint[]))
+`
+
+type RecognitionEvidenceParams struct {
+	UserID   uuid.UUID
+	EntryIds []int64
+}
+
+type RecognitionEvidenceRow struct {
+	EntryID    int64
+	Stability  float64
+	LastRating int16
+}
+
+// Reviewed, unsuspended recognition cards of dictionary words, with their
+// stability and last rating: rule 1 of Knowledge() (SYSTEM_DESIGN §9.6).
+// A null entry_ids means every word the user has.
+func (q *Queries) RecognitionEvidence(ctx context.Context, arg RecognitionEvidenceParams) ([]RecognitionEvidenceRow, error) {
+	rows, err := q.db.Query(ctx, recognitionEvidence, arg.UserID, arg.EntryIds)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []RecognitionEvidenceRow{}
+	for rows.Next() {
+		var i RecognitionEvidenceRow
+		if err := rows.Scan(&i.EntryID, &i.Stability, &i.LastRating); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const reviewsPerDay = `-- name: ReviewsPerDay :many

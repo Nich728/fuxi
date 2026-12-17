@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5/pgtype"
 )
 
 type Card struct {
@@ -107,6 +108,18 @@ type Job struct {
 	DedupeKey   *string
 	CreatedAt   time.Time
 	FinishedAt  *time.Time
+}
+
+type LearnerProfile struct {
+	UserID            uuid.UUID
+	BandScheme        string
+	BandEstimates     json.RawMessage
+	Prior             json.RawMessage
+	AssumedKnownBands []int16
+	VocabEstimate     int32
+	Level             pgtype.Numeric
+	Source            string
+	UpdatedAt         time.Time
 }
 
 type Note struct {

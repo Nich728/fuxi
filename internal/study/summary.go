@@ -120,3 +120,26 @@ func (s *Service) SetNewCardsSuspended(ctx context.Context, tx pgx.Tx, userID uu
 	}
 	return n, nil
 }
+
+// CardEvidence is one reviewed, unsuspended recognition card of a dictionary
+// word: what internal/learner needs for rule 1 of Knowledge() (SYSTEM_DESIGN §9.6).
+type CardEvidence struct {
+	EntryID    int64
+	Stability  float64
+	LastRating int
+}
+
+// RecognitionEvidence returns the user's reviewed, unsuspended recognition
+// cards for the entries, with their stability and last rating. A nil
+// entryIDs means every word the user has a card for.
+func (s *Service) RecognitionEvidence(ctx context.Context, userID uuid.UUID, entryIDs []int64) ([]CardEvidence, error) {
+	rows, err := s.q.RecognitionEvidence(ctx, studydb.RecognitionEvidenceParams{UserID: userID, EntryIds: entryIDs})
+	if err != nil {
+		return nil, fmt.Errorf("recognition evidence: %w", err)
+	}
+	out := make([]CardEvidence, len(rows))
+	for i, r := range rows {
+		out[i] = CardEvidence{EntryID: r.EntryID, Stability: r.Stability, LastRating: int(r.LastRating)}
+	}
+	return out, nil
+}

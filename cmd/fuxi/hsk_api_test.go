@@ -102,6 +102,6 @@ func TestHSKDeck(t *testing.T) {
 
 // worker returns the job worker with reminders off.
 func (a *testAPI) worker() *jobs.Worker {
-	w, _ := newWorker(a.pool, a.clock, a.log, config.Push{}, nil)
+	w, _, _ := newWorker(a.pool, a.clock, a.log, config.Push{}, nil)
 	return w
 }

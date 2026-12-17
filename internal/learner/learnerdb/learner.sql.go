@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5/pgtype"
 )
 
 const deleteKnowledge = `-- name: DeleteKnowledge :execrows
@@ -28,6 +29,87 @@ func (q *Queries) DeleteKnowledge(ctx context.Context, arg DeleteKnowledgeParams
 		return 0, err
 	}
 	return result.RowsAffected(), nil
+}
+
+const failKnown = `-- name: FailKnown :execrows
+UPDATE word_knowledge
+SET status = 'learning', source = 'review', confidence = 0.9,
+    field_hlc = field_hlc || $1::jsonb, updated_at = $2::timestamptz
+WHERE user_id = $3 AND entry_id = $4 AND status = 'known'
+`
+
+type FailKnownParams struct {
+	FieldHlc  json.RawMessage
+	UpdatedAt time.Time
+	UserID    uuid.UUID
+	EntryID   int64
+}
+
+// A word marked known was rated Again (SYSTEM_DESIGN §9.7, PRD FR-V-7).
+func (q *Queries) FailKnown(ctx context.Context, arg FailKnownParams) (int64, error) {
+	result, err := q.db.Exec(ctx, failKnown,
+		arg.FieldHlc,
+		arg.UpdatedAt,
+		arg.UserID,
+		arg.EntryID,
+	)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const getProfile = `-- name: GetProfile :one
+SELECT user_id, band_scheme, band_estimates, prior, assumed_known_bands, vocab_estimate, level, source, updated_at FROM learner_profiles WHERE user_id = $1
+`
+
+func (q *Queries) GetProfile(ctx context.Context, userID uuid.UUID) (LearnerProfile, error) {
+	row := q.db.QueryRow(ctx, getProfile, userID)
+	var i LearnerProfile
+	err := row.Scan(
+		&i.UserID,
+		&i.BandScheme,
+		&i.BandEstimates,
+		&i.Prior,
+		&i.AssumedKnownBands,
+		&i.VocabEstimate,
+		&i.Level,
+		&i.Source,
+		&i.UpdatedAt,
+	)
+	return i, err
+}
+
+const listEvidenceRows = `-- name: ListEvidenceRows :many
+SELECT entry_id, status FROM word_knowledge
+WHERE user_id = $1 AND source IN ('manual', 'review')
+`
+
+type ListEvidenceRowsRow struct {
+	EntryID int64
+	Status  string
+}
+
+// The user's rows that are direct evidence for the recompute: "I already know
+// this" and review results. Placement rows are the prior itself.
+func (q *Queries) ListEvidenceRows(ctx context.Context, userID uuid.UUID) ([]ListEvidenceRowsRow, error) {
+	rows, err := q.db.Query(ctx, listEvidenceRows, userID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListEvidenceRowsRow{}
+	for rows.Next() {
+		var i ListEvidenceRowsRow
+		if err := rows.Scan(&i.EntryID, &i.Status); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const listKnowledge = `-- name: ListKnowledge :many
@@ -63,6 +145,31 @@ func (q *Queries) ListKnowledge(ctx context.Context, arg ListKnowledgeParams) ([
 			return nil, err
 		}
 		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listProfileUsers = `-- name: ListProfileUsers :many
+SELECT user_id FROM learner_profiles ORDER BY user_id
+`
+
+// Every user with a level, for the nightly recompute (SYSTEM_DESIGN §9.7).
+func (q *Queries) ListProfileUsers(ctx context.Context) ([]uuid.UUID, error) {
+	rows, err := q.db.Query(ctx, listProfileUsers)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []uuid.UUID{}
+	for rows.Next() {
+		var user_id uuid.UUID
+		if err := rows.Scan(&user_id); err != nil {
+			return nil, err
+		}
+		items = append(items, user_id)
 	}
 	if err := rows.Err(); err != nil {
 		return nil, err
@@ -113,6 +220,54 @@ func (q *Queries) UpsertKnowledge(ctx context.Context, arg UpsertKnowledgeParams
 		&i.Source,
 		&i.Confidence,
 		&i.FieldHlc,
+		&i.UpdatedAt,
+	)
+	return i, err
+}
+
+const upsertProfile = `-- name: UpsertProfile :one
+INSERT INTO learner_profiles (user_id, band_estimates, prior, assumed_known_bands, vocab_estimate, level, source, updated_at)
+VALUES ($1, $2, $3, $4::smallint[],
+        $5, $6, $7, $8::timestamptz)
+ON CONFLICT (user_id) DO UPDATE
+SET band_estimates = EXCLUDED.band_estimates, prior = EXCLUDED.prior,
+    assumed_known_bands = EXCLUDED.assumed_known_bands, vocab_estimate = EXCLUDED.vocab_estimate,
+    level = EXCLUDED.level, source = EXCLUDED.source, updated_at = EXCLUDED.updated_at
+RETURNING user_id, band_scheme, band_estimates, prior, assumed_known_bands, vocab_estimate, level, source, updated_at
+`
+
+type UpsertProfileParams struct {
+	UserID            uuid.UUID
+	BandEstimates     json.RawMessage
+	Prior             json.RawMessage
+	AssumedKnownBands []int16
+	VocabEstimate     int32
+	Level             pgtype.Numeric
+	Source            string
+	UpdatedAt         time.Time
+}
+
+func (q *Queries) UpsertProfile(ctx context.Context, arg UpsertProfileParams) (LearnerProfile, error) {
+	row := q.db.QueryRow(ctx, upsertProfile,
+		arg.UserID,
+		arg.BandEstimates,
+		arg.Prior,
+		arg.AssumedKnownBands,
+		arg.VocabEstimate,
+		arg.Level,
+		arg.Source,
+		arg.UpdatedAt,
+	)
+	var i LearnerProfile
+	err := row.Scan(
+		&i.UserID,
+		&i.BandScheme,
+		&i.BandEstimates,
+		&i.Prior,
+		&i.AssumedKnownBands,
+		&i.VocabEstimate,
+		&i.Level,
+		&i.Source,
 		&i.UpdatedAt,
 	)
 	return i, err

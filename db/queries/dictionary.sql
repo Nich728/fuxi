@@ -105,3 +105,14 @@ FROM (
 ) ranked
 WHERE rn <= 20
 ORDER BY entry_id, rn;
+
+-- name: EntryBands :many
+-- The HSK band of each entry that has one (SYSTEM_DESIGN §9.6).
+SELECT id, hsk_level::smallint AS band FROM dict_entries
+WHERE id = ANY(sqlc.arg(ids)::bigint[]) AND hsk_level IS NOT NULL;
+
+-- name: BandSizes :many
+-- Words per HSK band, one per simplified word as in LevelWords (SYSTEM_DESIGN §9.4).
+SELECT hsk_level::smallint AS band, count(DISTINCT simplified)::int AS words
+FROM dict_entries WHERE hsk_level IS NOT NULL
+GROUP BY hsk_level ORDER BY hsk_level;

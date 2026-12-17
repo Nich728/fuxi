@@ -11,6 +11,38 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+const bandSizes = `-- name: BandSizes :many
+SELECT hsk_level::smallint AS band, count(DISTINCT simplified)::int AS words
+FROM dict_entries WHERE hsk_level IS NOT NULL
+GROUP BY hsk_level ORDER BY hsk_level
+`
+
+type BandSizesRow struct {
+	Band  int16
+	Words int32
+}
+
+// Words per HSK band, one per simplified word as in LevelWords (SYSTEM_DESIGN §9.4).
+func (q *Queries) BandSizes(ctx context.Context) ([]BandSizesRow, error) {
+	rows, err := q.db.Query(ctx, bandSizes)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []BandSizesRow{}
+	for rows.Next() {
+		var i BandSizesRow
+		if err := rows.Scan(&i.Band, &i.Words); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const dictionaryVersion = `-- name: DictionaryVersion :one
 SELECT coalesce(max(finished_at), 'epoch')::timestamptz AS version
 FROM import_runs
@@ -23,6 +55,37 @@ func (q *Queries) DictionaryVersion(ctx context.Context) (pgtype.Timestamptz, er
 	var version pgtype.Timestamptz
 	err := row.Scan(&version)
 	return version, err
+}
+
+const entryBands = `-- name: EntryBands :many
+SELECT id, hsk_level::smallint AS band FROM dict_entries
+WHERE id = ANY($1::bigint[]) AND hsk_level IS NOT NULL
+`
+
+type EntryBandsRow struct {
+	ID   int64
+	Band int16
+}
+
+// The HSK band of each entry that has one (SYSTEM_DESIGN §9.6).
+func (q *Queries) EntryBands(ctx context.Context, ids []int64) ([]EntryBandsRow, error) {
+	rows, err := q.db.Query(ctx, entryBands, ids)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []EntryBandsRow{}
+	for rows.Next() {
+		var i EntryBandsRow
+		if err := rows.Scan(&i.ID, &i.Band); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const getEntriesByIDs = `-- name: GetEntriesByIDs :many

@@ -5,8 +5,11 @@ import (
 	"errors"
 	"strings"
 
+	"github.com/google/uuid"
+
 	"github.com/Nich728/fuxi/internal/dictionary"
 	"github.com/Nich728/fuxi/internal/identity"
+	"github.com/Nich728/fuxi/internal/learner"
 	"github.com/Nich728/fuxi/internal/platform/clock"
 	"github.com/Nich728/fuxi/internal/platform/config"
 	"github.com/Nich728/fuxi/internal/platform/principal"
@@ -95,4 +98,20 @@ func newReminders(pool reminders.DB, clk clock.Clock, ids *identity.Service, stu
 		sender = reminders.WebPush{PublicKey: push.PublicKey, PrivateKey: push.PrivateKey, Subject: push.Subject}
 	}
 	return reminders.NewService(pool, clk, ids, reminderStudy{studySvc}, sender, push.PublicKey)
+}
+
+// learnerCards gives internal/learner what it needs from internal/study:
+// suspending a word's new cards, and its recognition cards as evidence.
+type learnerCards struct{ *study.Service }
+
+func (c learnerCards) RecognitionEvidence(ctx context.Context, userID uuid.UUID, entryIDs []int64) ([]learner.CardEvidence, error) {
+	es, err := c.Service.RecognitionEvidence(ctx, userID, entryIDs)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]learner.CardEvidence, len(es))
+	for i, e := range es {
+		out[i] = learner.CardEvidence{EntryID: e.EntryID, Stability: e.Stability, LastRating: e.LastRating}
+	}
+	return out, nil
 }
