@@ -106,6 +106,18 @@ type Job struct {
 	FinishedAt  pgtype.Timestamptz
 }
 
+type LearnerProfile struct {
+	UserID            pgtype.UUID
+	BandScheme        string
+	BandEstimates     []byte
+	Prior             []byte
+	AssumedKnownBands []int16
+	VocabEstimate     int32
+	Level             pgtype.Numeric
+	Source            string
+	UpdatedAt         pgtype.Timestamptz
+}
+
 type Note struct {
 	ID         pgtype.UUID
 	UserID     pgtype.UUID

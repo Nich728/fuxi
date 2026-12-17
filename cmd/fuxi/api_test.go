@@ -328,7 +328,7 @@ func TestCSVImport(t *testing.T) {
 	if s := a.must(200, me, "GET", jobPath, nil); s["status"] != "queued" {
 		t.Fatalf("job = %v", s)
 	}
-	w, _ := newWorker(a.pool, a.clock, a.log, config.Push{}, nil)
+	w, _, _ := newWorker(a.pool, a.clock, a.log, config.Push{}, nil)
 	if ran, err := w.RunOnce(context.Background()); !ran || err != nil {
 		t.Fatalf("worker ran=%v err=%v", ran, err)
 	}
@@ -412,6 +412,8 @@ func TestAuthorization(t *testing.T) {
 	aDictNote := newID()
 	a.must(200, alice, "POST", "/v1/decks/"+aDeck+"/notes", map[string]any{"id": aDictNote, "entry_id": cidian, "fields": map[string]any{"notes": "alice secret"}})
 	a.must(200, alice, "PUT", "/v1/knowledge/"+itoa(mao), map[string]any{"status": "known"})
+	// Her level, set by hand.
+	a.must(200, alice, "PUT", "/v1/learner/profile/level", map[string]any{"band": 4})
 	// Her phone's daily reminder.
 	aPush := newID()
 	pushBody := func(endpoint string) map[string]any {
@@ -480,7 +482,11 @@ func TestAuthorization(t *testing.T) {
 		// Bob marking a word only writes his own row: Alice's cards for it stay as they were.
 		"PUT /v1/knowledge/{id}": {{"PUT", "/v1/knowledge/" + itoa(cidian), map[string]any{"status": "known"}, 200}},
 		// Alice knows 猫; Bob doesn't, so there is nothing of his to remove.
-		"DELETE /v1/knowledge/{id}":       {{"DELETE", "/v1/knowledge/" + itoa(mao), nil, 404}},
+		"DELETE /v1/knowledge/{id}": {{"DELETE", "/v1/knowledge/" + itoa(mao), nil, 404}},
+		// Bob has no level of his own; Alice's isn't his to read.
+		"GET /v1/learner/profile": {{"GET", "/v1/learner/profile", nil, 200}},
+		// Setting his level only writes his own profile.
+		"PUT /v1/learner/profile/level":   {{"PUT", "/v1/learner/profile/level", map[string]any{"band": 1}, 200}},
 		"GET /v1/push/key":                {{"GET", "/v1/push/key", nil, 200}},
 		"GET /v1/push/subscriptions/{id}": {{"GET", "/v1/push/subscriptions/" + aPush, nil, 404}},
 		// Bob can't take over Alice's subscription id to change her reminder.
@@ -552,5 +558,8 @@ func TestAuthorization(t *testing.T) {
 	}
 	if ks := list(a.must(200, alice, "GET", "/v1/knowledge?entry_ids="+itoa(cidian)+","+itoa(mao), nil), "knowledge"); len(ks) != 1 || ks[0]["entry_id"] != float64(mao) {
 		t.Errorf("Alice's knowledge = %v", ks)
+	}
+	if p, _ := a.must(200, alice, "GET", "/v1/learner/profile", nil)["profile"].(map[string]any); p == nil || p["prior_level"] != 4.0 || p["source"] != "manual" {
+		t.Errorf("Alice's profile = %v", p)
 	}
 }

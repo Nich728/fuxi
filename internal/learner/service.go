@@ -1,6 +1,7 @@
-// Package learner owns what each user knows about individual words
-// (SYSTEM_DESIGN §4.6, §9). In M3 that is "I already know this" (PRD V7);
-// the vocabulary check, learner profile and Knowledge() arrive in M4.
+// Package learner owns what each user knows about individual words and
+// their level (SYSTEM_DESIGN §4.6, §9): "I already know this" (PRD V7),
+// Knowledge() (§9.6), and the learner profile with its nightly recompute
+// (§9.7). The vocabulary check itself arrives next in M4.
 package learner
 
 import (
@@ -27,9 +28,13 @@ var (
 )
 
 // Cards is what learner needs from internal/study: suspending or restoring
-// a word's never-reviewed cards in the same transaction as the knowledge row.
+// a word's never-reviewed cards in the same transaction as the knowledge row,
+// and the recognition cards that say whether a word is known (§9.6).
 type Cards interface {
 	SetNewCardsSuspended(ctx context.Context, tx pgx.Tx, userID uuid.UUID, entryID int64, suspended bool) (int64, error)
+	// RecognitionEvidence returns the user's reviewed, unsuspended recognition
+	// cards for the entries; nil entryIDs means all of them.
+	RecognitionEvidence(ctx context.Context, userID uuid.UUID, entryIDs []int64) ([]CardEvidence, error)
 }
 
 // Knowledge is what a user knows about one dictionary entry.
@@ -61,16 +66,17 @@ type Service struct {
 	clock clock.Clock
 	hlc   *hlc.Clock
 	cards Cards
+	bands DictBands
 }
 
 // NewService returns a Service.
-func NewService(pool *pgxpool.Pool, clk clock.Clock, cards Cards) *Service {
-	return &Service{pool: pool, q: learnerdb.New(pool), clock: clk, hlc: hlc.New(clk), cards: cards}
+func NewService(pool *pgxpool.Pool, clk clock.Clock, cards Cards, bands DictBands) *Service {
+	return &Service{pool: pool, q: learnerdb.New(pool), clock: clk, hlc: hlc.New(clk), cards: cards, bands: bands}
 }
 
-// Knowledge returns the user's rows for the given entries; entries with no
-// row are left out (the client treats them as unknown until M4's Knowledge()).
-func (s *Service) Knowledge(ctx context.Context, userID uuid.UUID, entryIDs []int64) ([]Knowledge, error) {
+// Rows returns the user's word_knowledge rows for the given entries; entries
+// with no row are left out. Knowledge() gives the full answer (§9.6).
+func (s *Service) Rows(ctx context.Context, userID uuid.UUID, entryIDs []int64) ([]Knowledge, error) {
 	if len(entryIDs) == 0 {
 		return []Knowledge{}, nil
 	}

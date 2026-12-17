@@ -131,7 +131,7 @@ ORDER BY CASE c.card_type WHEN 'recognition' THEN 0 WHEN 'recall' THEN 1 WHEN 't
 
 -- name: GetCardForReview :one
 -- The card with what a review needs: its deck's settings and creation time.
-SELECT c.id, c.card_type, c.created_at, n.deck_id, d.settings AS deck_settings
+SELECT c.id, c.card_type, c.created_at, n.deck_id, n.entry_id, d.settings AS deck_settings
 FROM cards c
 JOIN notes n ON n.id = c.note_id
 JOIN decks d ON d.id = n.deck_id
@@ -301,3 +301,18 @@ ORDER BY id;
 -- The hanzi of the user's word notes: wrong choices for cloze cards (§6.7).
 SELECT DISTINCT (fields->>'hanzi')::text AS hanzi FROM notes
 WHERE user_id = $1 AND kind = 'word' AND deleted_hlc IS NULL AND fields->>'hanzi' <> '';
+
+-- name: RecognitionEvidence :many
+-- Reviewed, unsuspended recognition cards of dictionary words, with their
+-- stability and last rating: rule 1 of Knowledge() (SYSTEM_DESIGN §9.6).
+-- A null entry_ids means every word the user has.
+SELECT n.entry_id::bigint AS entry_id, cs.stability,
+       (SELECT rl.rating FROM review_logs rl WHERE rl.card_id = c.id
+        ORDER BY rl.reviewed_at DESC, rl.id DESC LIMIT 1)::smallint AS last_rating
+FROM cards c
+JOIN notes n ON n.id = c.note_id
+JOIN card_states cs ON cs.card_id = c.id
+WHERE c.user_id = sqlc.arg(user_id) AND c.card_type = 'recognition'
+  AND c.deleted_hlc IS NULL AND n.deleted_hlc IS NULL
+  AND n.entry_id IS NOT NULL AND NOT cs.suspended AND cs.reps > 0
+  AND (sqlc.narg(entry_ids)::bigint[] IS NULL OR n.entry_id = ANY(sqlc.narg(entry_ids)::bigint[]));

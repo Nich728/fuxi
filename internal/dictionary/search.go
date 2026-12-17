@@ -354,3 +354,34 @@ func (s *Service) Headword(ctx context.Context, hanzi string) ([]Entry, error) {
 	}
 	return out, nil
 }
+
+// EntryBands returns the HSK band of each entry that has one (7 is the 7–9
+// band); entries without a level are left out (SYSTEM_DESIGN §9.6).
+func (s *Service) EntryBands(ctx context.Context, ids []int64) (map[int64]int, error) {
+	out := map[int64]int{}
+	if len(ids) == 0 {
+		return out, nil
+	}
+	rows, err := s.q.EntryBands(ctx, ids)
+	if err != nil {
+		return nil, fmt.Errorf("entry bands: %w", err)
+	}
+	for _, r := range rows {
+		out[r.ID] = int(r.Band)
+	}
+	return out, nil
+}
+
+// BandSizes returns the number of words in each HSK band, counted one per
+// simplified word as LevelWords lists them (SYSTEM_DESIGN §9.4).
+func (s *Service) BandSizes(ctx context.Context) (map[int]int, error) {
+	rows, err := s.q.BandSizes(ctx)
+	if err != nil {
+		return nil, fmt.Errorf("band sizes: %w", err)
+	}
+	out := make(map[int]int, len(rows))
+	for _, r := range rows {
+		out[int(r.Band)] = int(r.Words)
+	}
+	return out, nil
+}

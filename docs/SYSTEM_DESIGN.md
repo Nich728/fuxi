@@ -368,6 +368,7 @@ CREATE TABLE learner_profiles (
     user_id              uuid PRIMARY KEY REFERENCES users(id),
     band_scheme          text NOT NULL DEFAULT 'hsk3',   -- 'hsk3' (7 bands: 1–6 and 7–9) | 'hsk2' (6 levels)
     band_estimates       jsonb NOT NULL,                 -- {"1": 0.95, "2": 0.80, "3": 0.35, …}
+    prior                jsonb NOT NULL,                 -- the check's or hand-set estimates, weights and level (§9.7)
     assumed_known_bands  smallint[] NOT NULL DEFAULT '{}',
     vocab_estimate       integer,
     level                numeric(3,1),                   -- e.g. 2.6
@@ -835,7 +836,7 @@ The check is a starting estimate. These rules correct it, in both directions, as
 
   `k_b = (n_b × observed_b + w_b × placement_b) / (n_b + w_b)`
 
-  Here `n_b` is the number of band-*b* words with direct evidence since the check (card states, manual `word_knowledge` rows), `observed_b` is the share of those known, and `w_b` is the prior weight. A short check therefore carries less weight than a sharpened one.
+  Here `n_b` is the number of band-*b* words with direct evidence since the check (card states, manual `word_knowledge` rows), `observed_b` is the share of those known, and `w_b` is the prior weight. A short check therefore carries less weight than a sharpened one. A level set by hand (§9.8) is a prior too: 0.9 for every band up to it and 0 above, worth 10 words per band. The job runs once a day per user with a level: the worker enqueues `learner.recompute` hourly with a per-user, per-day dedupe key.
 
 ### 9.8 API
 | Endpoint | Purpose |

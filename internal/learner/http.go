@@ -13,7 +13,7 @@ import (
 	"github.com/Nich728/fuxi/internal/platform/principal"
 )
 
-// Handler serves the word knowledge endpoints (SYSTEM_DESIGN §10).
+// Handler serves the word knowledge and learner level endpoints (SYSTEM_DESIGN §9.8).
 type Handler struct {
 	svc *Service
 	log *slog.Logger
@@ -30,6 +30,37 @@ func (h *Handler) Routes(r chi.Router) {
 	r.Get("/knowledge", h.list)
 	r.Put("/knowledge/{id}", h.markKnown)
 	r.Delete("/knowledge/{id}", h.unmark)
+	r.Get("/learner/profile", h.profile)
+	r.Put("/learner/profile/level", h.setLevel)
+}
+
+// profile: GET /learner/profile → {"profile": {...}}, or {"profile": null}
+// before a check or a hand-set level.
+func (h *Handler) profile(w http.ResponseWriter, r *http.Request) {
+	p, _ := principal.From(r.Context())
+	prof, err := h.svc.Profile(r.Context(), p.UserID)
+	if err != nil {
+		h.fail(w, r, err)
+		return
+	}
+	httpx.WriteJSON(w, http.StatusOK, map[string]any{"profile": prof})
+}
+
+// setLevel: PUT /learner/profile/level {"band": 3} → the new profile (PRD V6).
+func (h *Handler) setLevel(w http.ResponseWriter, r *http.Request) {
+	p, _ := principal.From(r.Context())
+	var body struct {
+		Band int `json:"band"`
+	}
+	if !httpx.DecodeJSON(w, r, &body) {
+		return
+	}
+	prof, err := h.svc.SetLevel(r.Context(), p.UserID, body.Band)
+	if err != nil {
+		h.fail(w, r, err)
+		return
+	}
+	httpx.WriteJSON(w, http.StatusOK, map[string]any{"profile": prof})
 }
 
 // list: GET /knowledge?entry_ids=1,2,3 → {"knowledge": [...]} for the entries that have a row.
@@ -46,7 +77,7 @@ func (h *Handler) list(w http.ResponseWriter, r *http.Request) {
 			ids = append(ids, id)
 		}
 	}
-	ks, err := h.svc.Knowledge(r.Context(), p.UserID, ids)
+	ks, err := h.svc.Rows(r.Context(), p.UserID, ids)
 	if err != nil {
 		h.fail(w, r, err)
 		return

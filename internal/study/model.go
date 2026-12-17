@@ -14,6 +14,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5"
 
 	"github.com/Nich728/fuxi/internal/scheduling"
 )
@@ -323,10 +324,13 @@ type Sentence struct {
 }
 
 // KnownWords is the part of internal/learner that study uses: only learner
-// reads word_knowledge.
+// reads and writes word_knowledge.
 type KnownWords interface {
 	// KnownEntries returns which of the entries the user knows.
 	KnownEntries(ctx context.Context, userID uuid.UUID, entryIDs []int64) (map[int64]bool, error)
+	// ReviewFailed runs inside a review's transaction when a word's
+	// recognition or recall card is rated Again (SYSTEM_DESIGN §9.7).
+	ReviewFailed(ctx context.Context, tx pgx.Tx, userID uuid.UUID, entryID int64) error
 }
 
 // Devices is the part of internal/identity that study uses.

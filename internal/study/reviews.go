@@ -148,7 +148,7 @@ func (s *Service) SubmitReview(ctx context.Context, userID uuid.UUID, in NewRevi
 	params.DesiredRetention = deck.DesiredRetention
 
 	var res ReviewResult
-	err = s.inTx(ctx, func(q *studydb.Queries, _ pgx.Tx) error {
+	err = s.inTx(ctx, func(q *studydb.Queries, tx pgx.Tx) error {
 		_, err := q.InsertReviewLog(ctx, studydb.InsertReviewLogParams{
 			ID: in.ID, UserID: userID, CardID: in.CardID, Rating: int16(in.Rating),
 			ReviewedAt: in.ReviewedAt, DurationMs: in.DurationMs, DeviceID: in.DeviceID, ReceivedAt: now,
@@ -181,6 +181,12 @@ func (s *Service) SubmitReview(ctx context.Context, userID uuid.UUID, in NewRevi
 			return fmt.Errorf("update card state: %w", err)
 		}
 		res.Card = toCardState(updated)
+		// Failing the word itself (not its tones or a sentence) means it is no
+		// longer known (SYSTEM_DESIGN §9.7, PRD FR-V-7).
+		if in.Rating == scheduling.Again && card.EntryID != nil && s.known != nil &&
+			(card.CardType == Recognition || card.CardType == Recall) {
+			return s.known.ReviewFailed(ctx, tx, userID, *card.EntryID)
+		}
 		return nil
 	})
 	if err != nil {
