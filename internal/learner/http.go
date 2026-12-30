@@ -32,6 +32,19 @@ func (h *Handler) Routes(r chi.Router) {
 	r.Delete("/knowledge/{id}", h.unmark)
 	r.Get("/learner/profile", h.profile)
 	r.Put("/learner/profile/level", h.setLevel)
+	r.Get("/learner/suggestions", h.suggestions)
+}
+
+// suggestions: GET /learner/suggestions → {"band": 3, "words": [...]}, at
+// most five; {"band": null, "words": []} before a level (SYSTEM_DESIGN §9.10).
+func (h *Handler) suggestions(w http.ResponseWriter, r *http.Request) {
+	p, _ := principal.From(r.Context())
+	sug, err := h.svc.Suggest(r.Context(), p)
+	if err != nil {
+		h.fail(w, r, err)
+		return
+	}
+	httpx.WriteJSON(w, http.StatusOK, sug)
 }
 
 // profile: GET /learner/profile → {"profile": {...}}, or {"profile": null}

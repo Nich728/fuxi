@@ -1,0 +1,65 @@
+/* No level yet: an invitation to the check, never a demand. */
+.level-invite {
+  display: grid;
+  gap: 16px;
+  justify-items: start;
+}
+
+.level-invite .serif {
+  font-size: 15px;
+  line-height: 1.5;
+}
+
+/* Band bars: 6px on the stack, ink-soft fill; the edge band in ink. */
+.band-bars {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.band-bars li {
+  display: grid;
+  grid-template-columns: 64px 1fr 40px;
+  align-items: center;
+  gap: 12px;
+  min-height: 24px;
+  font-size: 13px;
+}
+
+.band-name {
+  color: var(--ink);
+}
+
+.band-bar {
+  height: 6px;
+  background: var(--stack);
+  overflow: hidden;
+}
+
+.band-bar span {
+  display: block;
+  height: 100%;
+  background: var(--ink-soft);
+  transform-origin: left;
+  animation: grow 520ms var(--ease-out) both;
+}
+
+.band-pct {
+  text-align: right;
+  color: var(--ink-soft);
+}
+
+.band-bars .is-edge .band-bar span {
+  background: var(--ink);
+}
+
+.band-bars .is-edge .band-pct {
+  color: var(--ink);
+  font-weight: 600;
+}
+
+.band-bars .is-above .band-name {
+  color: var(--ink-soft);
+}

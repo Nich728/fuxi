@@ -50,7 +50,7 @@ func (s *Service) Summary(ctx context.Context, p principal.Principal) (Summary, 
 	}
 	start, end := DayBounds(s.clock.Now(), loc, p.DayStartsAt)
 	local := start.In(loc)
-	today := time.Date(local.Year(), local.Month(), local.Day(), 0, 0, 0, 0, time.UTC)
+	today := studyDate(start, loc)
 	sum := Summary{DayStart: start, DayEnd: end, Today: today.Format(time.DateOnly), Decks: []DeckSummary{}}
 
 	allowances, err := s.newAllowances(ctx, p.UserID, uuid.NullUUID{}, start)
@@ -142,4 +142,33 @@ func (s *Service) RecognitionEvidence(ctx context.Context, userID uuid.UUID, ent
 		out[i] = CardEvidence{EntryID: r.EntryID, Stability: r.Stability, LastRating: int(r.LastRating)}
 	}
 	return out, nil
+}
+
+// NotedWords reports which of the words have a note in any of the user's
+// decks, suspended or not, matched by entry id or by hanzi (SYSTEM_DESIGN
+// §9.10): internal/learner leaves them out of words for you.
+func (s *Service) NotedWords(ctx context.Context, userID uuid.UUID, entryIDs []int64, hanzi []string) (map[int64]bool, map[string]bool, error) {
+	entries, words := map[int64]bool{}, map[string]bool{}
+	if len(entryIDs) == 0 && len(hanzi) == 0 {
+		return entries, words, nil
+	}
+	if entryIDs == nil {
+		entryIDs = []int64{}
+	}
+	if hanzi == nil {
+		hanzi = []string{}
+	}
+	rows, err := s.q.NotedWords(ctx, studydb.NotedWordsParams{UserID: userID, EntryIds: entryIDs, Hanzi: hanzi})
+	if err != nil {
+		return nil, nil, fmt.Errorf("noted words: %w", err)
+	}
+	for _, r := range rows {
+		if r.EntryID != nil {
+			entries[*r.EntryID] = true
+		}
+		if r.Hanzi != "" {
+			words[r.Hanzi] = true
+		}
+	}
+	return entries, words, nil
 }

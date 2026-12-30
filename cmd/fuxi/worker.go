@@ -42,7 +42,7 @@ func newWorker(pool *pgxpool.Pool, clk clock.Clock, log *slog.Logger, push confi
 	ids := identity.NewService(pool, clk, "")
 	dictSvc := dictionary.NewService(pool)
 	studySvc := study.NewService(pool, clk, studyDictionary{dictSvc}, ids, scheduling.NewStore(pool))
-	learnerSvc := learner.NewService(pool, clk, learnerCards{studySvc}, dictSvc)
+	learnerSvc := newLearner(pool, clk, studySvc, dictSvc)
 	studySvc.UseKnownWords(learnerSvc)
 	rem := newReminders(pool, clk, ids, studySvc, push, sender)
 	return jobs.NewWorker(pool, clk, log.With("module", "jobs"), map[string]jobs.Handler{

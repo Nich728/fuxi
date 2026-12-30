@@ -74,51 +74,6 @@
   }
 }
 
-/* I already know this: a line strikes through, then "Known" rises. */
-.know-link {
-  position: relative;
-  font-size: 14px;
-}
-
-.know-link::after {
-  content: '';
-  position: absolute;
-  left: 0;
-  top: 52%;
-  height: 1.5px;
-  width: 100%;
-  background: currentColor;
-  transform: scaleX(0);
-  transform-origin: left;
-  transition: transform 300ms var(--ease-out);
-}
-
-.know-link.is-striking {
-  opacity: 0.5;
-  transition: opacity 200ms var(--ease-out) 200ms;
-}
-
-.know-link.is-striking::after {
-  transform: scaleX(1);
-}
-
-.known {
-  display: flex;
-  align-items: center;
-  gap: 16px;
-  min-height: 24px;
-  animation: fade-up 260ms var(--ease-out) both;
-}
-
-.known-state {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  color: var(--jade);
-  font-size: 14px;
-  font-weight: 700;
-}
-
 .in-decks {
   display: grid;
   gap: 4px;
@@ -152,58 +107,4 @@
 .credit {
   margin-top: 16px;
   font-size: 12px;
-}
-
-/* Deck sheet */
-.deck-choices {
-  display: grid;
-  gap: 0;
-  margin: 0 0 20px;
-  padding: 0;
-  border: 0;
-}
-
-.deck-choice {
-  display: flex;
-  align-items: center;
-  gap: 16px;
-  min-height: 56px;
-  padding: 8px 0;
-  border-bottom: 1px solid var(--rule);
-  cursor: pointer;
-}
-
-.deck-choice.is-disabled {
-  cursor: default;
-  opacity: 0.5;
-}
-
-.deck-choice input[type='radio'] {
-  width: 20px;
-  height: 20px;
-  margin: 0;
-  accent-color: var(--jade);
-}
-
-.deck-choice .row-title,
-.deck-choice .row-sub {
-  display: block;
-}
-
-.deck-choice .row-sub {
-  font-family: var(--font-ui);
-  font-size: 13px;
-  color: var(--ink-soft);
-}
-
-.new-deck-name {
-  margin-top: 12px;
-}
-
-.deck-choices + .form-error {
-  margin: -4px 0 12px;
-}
-
-.sheet-foot {
-  margin-top: 12px;
 }

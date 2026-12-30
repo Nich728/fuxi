@@ -4,6 +4,8 @@ import (
 	"fmt"
 	"sync"
 	"time"
+
+	"github.com/Nich728/fuxi/internal/platform/principal"
 )
 
 // DayBounds returns the study day containing now (SYSTEM_DESIGN §6.4): it
@@ -22,6 +24,25 @@ func DayBounds(now time.Time, loc *time.Location, startHour int) (start, end tim
 	}
 	end = time.Date(start.Year(), start.Month(), start.Day()+1, startHour, 0, 0, 0, loc)
 	return start.UTC(), end.UTC()
+}
+
+// studyDate is the local date of the study day that starts at start, as
+// midnight UTC so it formats as the date.
+func studyDate(start time.Time, loc *time.Location) time.Time {
+	local := start.In(loc)
+	return time.Date(local.Year(), local.Month(), local.Day(), 0, 0, 0, 0, time.UTC)
+}
+
+// StudyDate returns the date of the user's current study day (SYSTEM_DESIGN
+// §6.4), e.g. "2026-11-14", from the injected clock. Other modules use it to
+// keep something stable for a day, such as words for you (§9.10).
+func (s *Service) StudyDate(p principal.Principal) (string, error) {
+	loc, err := location(p.Timezone)
+	if err != nil {
+		return "", err
+	}
+	start, _ := DayBounds(s.clock.Now(), loc, p.DayStartsAt)
+	return studyDate(start, loc).Format(time.DateOnly), nil
 }
 
 var (

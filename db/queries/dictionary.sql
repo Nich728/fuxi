@@ -116,3 +116,15 @@ WHERE id = ANY(sqlc.arg(ids)::bigint[]) AND hsk_level IS NOT NULL;
 SELECT hsk_level::smallint AS band, count(DISTINCT simplified)::int AS words
 FROM dict_entries WHERE hsk_level IS NOT NULL
 GROUP BY hsk_level ORDER BY hsk_level;
+
+-- name: BandWords :many
+-- The words of some HSK bands for words for you (SYSTEM_DESIGN §9.10), one
+-- entry per simplified word as in LevelWords, most frequent first.
+SELECT id, simplified, pinyin_marked, definitions, hsk_level::smallint AS band
+FROM (
+    SELECT DISTINCT ON (simplified) id, simplified, pinyin_marked, definitions, hsk_level, frequency_rank
+    FROM dict_entries
+    WHERE hsk_level = ANY(sqlc.arg(bands)::smallint[])
+    ORDER BY simplified, secondary, frequency_rank ASC NULLS LAST, id
+) w
+ORDER BY frequency_rank ASC NULLS LAST, id;

@@ -66,12 +66,13 @@ type Service struct {
 	clock clock.Clock
 	hlc   *hlc.Clock
 	cards Cards
+	decks Decks
 	bands DictBands
 }
 
 // NewService returns a Service.
-func NewService(pool *pgxpool.Pool, clk clock.Clock, cards Cards, bands DictBands) *Service {
-	return &Service{pool: pool, q: learnerdb.New(pool), clock: clk, hlc: hlc.New(clk), cards: cards, bands: bands}
+func NewService(pool *pgxpool.Pool, clk clock.Clock, cards Cards, decks Decks, bands DictBands) *Service {
+	return &Service{pool: pool, q: learnerdb.New(pool), clock: clk, hlc: hlc.New(clk), cards: cards, decks: decks, bands: bands}
 }
 
 // Rows returns the user's word_knowledge rows for the given entries; entries

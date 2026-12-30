@@ -316,3 +316,10 @@ WHERE c.user_id = sqlc.arg(user_id) AND c.card_type = 'recognition'
   AND c.deleted_hlc IS NULL AND n.deleted_hlc IS NULL
   AND n.entry_id IS NOT NULL AND NOT cs.suspended AND cs.reps > 0
   AND (sqlc.narg(entry_ids)::bigint[] IS NULL OR n.entry_id = ANY(sqlc.narg(entry_ids)::bigint[]));
+
+-- name: NotedWords :many
+-- Which of these words have a note in any of the user's decks, suspended or
+-- not, by entry or by hanzi: words for you leaves them out (SYSTEM_DESIGN §9.10).
+SELECT DISTINCT entry_id, coalesce(fields->>'hanzi', '')::text AS hanzi FROM notes
+WHERE user_id = sqlc.arg(user_id) AND kind = 'word' AND deleted_hlc IS NULL
+  AND (entry_id = ANY(sqlc.arg(entry_ids)::bigint[]) OR fields->>'hanzi' = ANY(sqlc.arg(hanzi)::text[]));

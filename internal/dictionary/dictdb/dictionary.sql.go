@@ -43,6 +43,53 @@ func (q *Queries) BandSizes(ctx context.Context) ([]BandSizesRow, error) {
 	return items, nil
 }
 
+const bandWords = `-- name: BandWords :many
+SELECT id, simplified, pinyin_marked, definitions, hsk_level::smallint AS band
+FROM (
+    SELECT DISTINCT ON (simplified) id, simplified, pinyin_marked, definitions, hsk_level, frequency_rank
+    FROM dict_entries
+    WHERE hsk_level = ANY($1::smallint[])
+    ORDER BY simplified, secondary, frequency_rank ASC NULLS LAST, id
+) w
+ORDER BY frequency_rank ASC NULLS LAST, id
+`
+
+type BandWordsRow struct {
+	ID           int64
+	Simplified   string
+	PinyinMarked string
+	Definitions  []string
+	Band         int16
+}
+
+// The words of some HSK bands for words for you (SYSTEM_DESIGN §9.10), one
+// entry per simplified word as in LevelWords, most frequent first.
+func (q *Queries) BandWords(ctx context.Context, bands []int16) ([]BandWordsRow, error) {
+	rows, err := q.db.Query(ctx, bandWords, bands)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []BandWordsRow{}
+	for rows.Next() {
+		var i BandWordsRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.Simplified,
+			&i.PinyinMarked,
+			&i.Definitions,
+			&i.Band,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const dictionaryVersion = `-- name: DictionaryVersion :one
 SELECT coalesce(max(finished_at), 'epoch')::timestamptz AS version
 FROM import_runs

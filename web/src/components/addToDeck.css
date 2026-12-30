@@ -1,0 +1,53 @@
+/* Deck sheet */
+.deck-choices {
+  display: grid;
+  gap: 0;
+  margin: 0 0 20px;
+  padding: 0;
+  border: 0;
+}
+
+.deck-choice {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  min-height: 56px;
+  padding: 8px 0;
+  border-bottom: 1px solid var(--rule);
+  cursor: pointer;
+}
+
+.deck-choice.is-disabled {
+  cursor: default;
+  opacity: 0.5;
+}
+
+.deck-choice input[type='radio'] {
+  width: 20px;
+  height: 20px;
+  margin: 0;
+  accent-color: var(--jade);
+}
+
+.deck-choice .row-title,
+.deck-choice .row-sub {
+  display: block;
+}
+
+.deck-choice .row-sub {
+  font-family: var(--font-ui);
+  font-size: 13px;
+  color: var(--ink-soft);
+}
+
+.new-deck-name {
+  margin-top: 12px;
+}
+
+.deck-choices + .form-error {
+  margin: -4px 0 12px;
+}
+
+.sheet-foot {
+  margin-top: 12px;
+}

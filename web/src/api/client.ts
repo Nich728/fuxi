@@ -8,11 +8,13 @@ import type {
   Knowledge,
   Me,
   Note,
+  Profile,
   PushReminder,
   Queue,
   Rating,
   ReviewResult,
   SearchResult,
+  Suggestions,
   Summary,
 } from './types'
 import { splashDone } from '../lib/motion'
@@ -138,6 +140,14 @@ export const api = {
   markKnown: (entryId: number) =>
     request<{ knowledge: Knowledge; cards_suspended: number }>('PUT', `/knowledge/${entryId}`, { status: 'known' }),
   unmarkKnown: (entryId: number) => request<{ cards_restored: number }>('DELETE', `/knowledge/${entryId}`),
+
+  /** The learner level, or null before a check or a hand-set level (SYSTEM_DESIGN §9.8). */
+  profile: () => get<{ profile: Profile | null }>('/learner/profile').then((r) => r.profile),
+  /** Sets the level by hand: band 1–6, or 7 for HSK 7–9. */
+  setLevel: (band: number) =>
+    request<{ profile: Profile }>('PUT', '/learner/profile/level', { band }).then((r) => r.profile),
+  /** Words for you (SYSTEM_DESIGN §9.10): up to five, the same all study day. */
+  suggestions: () => get<Suggestions>('/learner/suggestions'),
 
   /** The daily reminder (SYSTEM_DESIGN §11.1). The key is 503 when the server has reminders off. */
   pushKey: () => get<{ public_key: string }>('/push/key').then((r) => r.public_key),

@@ -68,3 +68,35 @@
   color: var(--ink);
   font-weight: 600;
 }
+
+/* Level (SYSTEM_DESIGN §9.7): 30px, then how reviews moved it, then bands. */
+.level-line {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+}
+
+.level-figure {
+  font-size: 30px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+}
+
+.level-moved {
+  margin: 4px 0 20px;
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+.level-actions {
+  display: flex;
+  gap: 24px;
+  margin-top: 20px;
+}
+
+.level-actions .link-btn {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  font-size: 14px;
+}
