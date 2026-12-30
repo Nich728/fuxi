@@ -766,7 +766,7 @@ The check is a **yes/no vocabulary test in a tap-the-words grid**, with checks f
 
 ### 9.2 Item bank
 - **Real words:** `dict_entries` grouped by `hsk_level` (the band). With HSK 3.0 there are 7 bands: levels 1–6, plus levels 7–9 as one band, because the official list doesn't split them. Within a band, items are sampled across frequency quartiles, so the check doesn't only show a band's easiest words.
-- **Pseudo-words:** about 300 two-character strings built from common characters. A one-off script generates candidates that are not CC-CEDICT entries and do not appear in a word-frequency list. They are then reviewed by hand to remove accidental real words or unfortunate combinations, and stored in `pseudo_words`.
+- **Pseudo-words:** about 400 two-character strings (at least 40 per band) built from common characters. A one-off script (`scripts/pseudowords`) generates candidates that are not CC-CEDICT entries in either order, and whose characters never sit side by side in the example sentences. They are then reviewed by hand to remove accidental real words or unfortunate combinations, and stored in `pseudo_words`.
 - **Meaning-question options:** the word's first definition plus three distractor definitions from other entries in the same band.
 
 ### 9.3 Procedure
