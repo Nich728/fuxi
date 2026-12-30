@@ -6,6 +6,7 @@ import type { Me } from './api/types'
 import { AppProvider } from './app/context'
 import { Splash } from './components/Splash'
 import { ErrorState, Loading, Toasts } from './components/ui'
+import { CheckScreen } from './screens/Check'
 import { DeckScreen } from './screens/Deck'
 import { DecksScreen } from './screens/Decks'
 import { HomeScreen } from './screens/Home'
@@ -82,6 +83,7 @@ function Body({ me, error, retry }: { me?: Me; error?: Error; retry: () => void 
       <Switch>
         <Route path="/" component={HomeScreen} />
         <Route path="/review" component={ReviewScreen} />
+        <Route path="/check" component={CheckScreen} />
         <Route path="/search" component={SearchScreen} />
         <Route path="/word/:id">{(p) => <WordScreen id={Number(p.id)} />}</Route>
         <Route path="/decks" component={DecksScreen} />
