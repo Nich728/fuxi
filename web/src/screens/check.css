@@ -205,49 +205,6 @@ body:has(.check) {
   max-width: 32ch;
 }
 
-.check-bands {
-  display: grid;
-  gap: 10px;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.check-band-row {
-  display: grid;
-  grid-template-columns: 64px 1fr;
-  align-items: center;
-  gap: 12px;
-  font-size: 13px;
-  font-weight: 500;
-  color: var(--ink-mid);
-}
-
-.check-band-track {
-  height: 6px;
-  background: var(--stack);
-  overflow: hidden;
-}
-
-.check-band-fill {
-  display: block;
-  height: 100%;
-  background: var(--ink-soft);
-  transform-origin: left;
-}
-
-.check-band-row.is-edge {
-  color: var(--ink);
-}
-
-.check-band-row.is-edge .check-band-fill {
-  background: var(--ink);
-}
-
-.check-band-row.is-above {
-  color: var(--ink-soft);
-}
-
 /* Quiet serif notes: the made-up words, and what Done does with the known ones. */
 .check-note {
   margin: 0;

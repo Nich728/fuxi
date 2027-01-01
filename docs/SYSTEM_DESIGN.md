@@ -856,7 +856,7 @@ The check is a starting estimate. These rules correct it, in both directions, as
 | `PUT /v1/learner/profile/level {band}` | Set the level by hand (skip the check) |
 | `PUT /v1/knowledge/{entry_id} {status}` | "I already know this" (also available as a sync op). M3 accepts `known` only |
 | `DELETE /v1/knowledge/{entry_id}` | Undo "I already know this" |
-| `GET /v1/knowledge?entry_ids=` | The user's rows for up to 200 entries (M3; `Knowledge()` arrives in M4) |
+| `GET /v1/knowledge?entry_ids=` | The user's rows for up to 200 entries (M3). How a word stands overall is `Knowledge()` (§9.6) |
 | `GET /v1/learner/suggestions` | Words for you on the home screen (§9.10) |
 
 A screen sent to the client contains only slot numbers and the text to show; a meaning question contains only its text and four options. Neither reveals whether an item is a pseudo-word, or which option is correct. The server keeps the key.
@@ -1038,7 +1038,7 @@ Assumes about 8–10 hours per week.
 | M6 | Insight | 1.5 | Stats, forecast, FSRS tuning job | Retention chart; nightly tuning |
 | M7 | Production polish | 1.5 | Dashboards, k6 load tests, rate limits, README, ADRs, demo video | Published numbers and write-up |
 
-Total: about 20 weeks. Daily use begins after M3; exercises checked by the app follow in M3.5; the vocabulary check and tutor arrive together at M4, since the tutor is the main user of the learner level.
+Total: about 20 weeks. Daily use begins after M3; exercises checked by the app follow in M3.5; the vocabulary check and tutor belong together in M4, since the tutor is the main user of the learner level. M4 is built in two parts: the check, the learner level and words for you (done, except Verify later, §9.5), then the tutor.
 
 ## 15. Architecture decision records
 

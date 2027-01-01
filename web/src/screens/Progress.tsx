@@ -110,7 +110,7 @@ function Level() {
             <span className="serif num">· about {plural(p.vocab_estimate, 'word')}</span>
           </p>
           <p className="serif level-moved">{movedLine(p)}</p>
-          <BandBars bands={p.bands} level={p.level} />
+          <BandBars bands={p.bands.map((b) => ({ band: b.band, known: b.estimate }))} level={p.level} />
           <p className="level-actions">
             <Link href={CHECK_HREF} className="link-btn">
               Retake the check
