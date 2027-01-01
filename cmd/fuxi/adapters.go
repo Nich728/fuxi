@@ -138,3 +138,23 @@ func (d learnerDict) BandWords(ctx context.Context, bands []int) ([]learner.Word
 func newLearner(pool *pgxpool.Pool, clk clock.Clock, studySvc *study.Service, dictSvc *dictionary.Service) *learner.Service {
 	return learner.NewService(pool, clk, learnerCards{studySvc}, learnerCards{studySvc}, learnerDict{dictSvc})
 }
+
+// learnerWords gives the vocabulary check each HSK band's words from
+// internal/dictionary, one entry per word, with its first definition.
+type learnerWords struct{ *dictionary.Service }
+
+func (d learnerWords) CheckWords(ctx context.Context, band int) ([]learner.CheckWord, error) {
+	es, err := d.LevelWords(ctx, band)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]learner.CheckWord, 0, len(es))
+	for _, e := range es {
+		w := learner.CheckWord{EntryID: e.ID, Text: e.Simplified}
+		if len(e.Definitions) > 0 {
+			w.Meaning = e.Definitions[0]
+		}
+		out = append(out, w)
+	}
+	return out, nil
+}

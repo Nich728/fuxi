@@ -57,7 +57,7 @@ func TestUpDownUp(t *testing.T) {
 }
 
 // migratedTables are tables from each migration so far, so every Down is exercised.
-var migratedTables = []string{"dict_entries", "users", "devices", "decks", "notes", "cards", "review_logs", "card_states", "fsrs_params", "jobs", "word_knowledge"}
+var migratedTables = []string{"dict_entries", "users", "devices", "decks", "notes", "cards", "review_logs", "card_states", "fsrs_params", "jobs", "word_knowledge", "learner_profiles", "pseudo_words", "placement_sessions", "placement_items"}
 
 func assertTable(t *testing.T, pool *pgxpool.Pool, name string, want bool) {
 	t.Helper()

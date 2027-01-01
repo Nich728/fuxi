@@ -396,19 +396,21 @@ CREATE TABLE pseudo_words (
 );
 
 CREATE TABLE placement_sessions (
-    id           uuid PRIMARY KEY,
-    user_id      uuid NOT NULL REFERENCES users(id),
-    self_report  text,                       -- never | lt_6m | 6_12m | 1_2y | gt_2y
+    id           uuid PRIMARY KEY,           -- client-generated, so a retried start is the same check
+    user_id      uuid NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    self_report  text NOT NULL,              -- never | lt_6m | 6_12m | 1_2y | gt_2y
     status       text NOT NULL DEFAULT 'in_progress',   -- in_progress | completed | abandoned
     word_cap     smallint NOT NULL DEFAULT 30,           -- 60 after "Sharpen my estimate"
-    state        jsonb NOT NULL,             -- current band, per-band tallies, RNG seed
-    result       jsonb,                      -- final estimates (§9.4)
-    started_at   timestamptz NOT NULL DEFAULT now(),
+    state        jsonb NOT NULL,             -- current band, RNG seed, cap, answers needed per band
+    result       jsonb,                      -- final estimates (§9.4) and the made-up words shown
+    applied      text,                       -- mark_known | verify_later, once applied
+    started_at   timestamptz NOT NULL,
+    updated_at   timestamptz NOT NULL,       -- last answer, for placement.abandon
     finished_at  timestamptz
 );
 
 CREATE TABLE placement_items (
-    session_id   uuid NOT NULL REFERENCES placement_sessions(id),
+    session_id   uuid NOT NULL REFERENCES placement_sessions(id) ON DELETE CASCADE,
     seq          smallint NOT NULL,
     screen       smallint NOT NULL,          -- grid screen number (5 words per screen)
     slot         smallint,                   -- position on the screen (null for meaning questions)
@@ -416,12 +418,15 @@ CREATE TABLE placement_items (
     entry_id     bigint REFERENCES dict_entries(id),
     pseudo_id    integer REFERENCES pseudo_words(id),
     band         smallint NOT NULL,
-    options      jsonb,                      -- meaning-check choices; the key stays server-side
+    text         text NOT NULL,              -- what was shown
+    options      jsonb,                      -- meaning questions: {about: seq, options, key}; the key stays server-side
     answer       text,                       -- tapped | not_tapped | correct | wrong
     answered_at  timestamptz,
     PRIMARY KEY (session_id, seq)
 );
 ```
+
+Per-band tallies are not stored: they are derived from the items, so the session's `state` only holds what the next screen needs.
 
 ### 4.7 Jobs
 
@@ -766,7 +771,7 @@ The check is a **yes/no vocabulary test in a tap-the-words grid**, with checks f
 
 ### 9.2 Item bank
 - **Real words:** `dict_entries` grouped by `hsk_level` (the band). With HSK 3.0 there are 7 bands: levels 1–6, plus levels 7–9 as one band, because the official list doesn't split them. Within a band, items are sampled across frequency quartiles, so the check doesn't only show a band's easiest words.
-- **Pseudo-words:** about 300 two-character strings built from common characters. A one-off script generates candidates that are not CC-CEDICT entries and do not appear in a word-frequency list. They are then reviewed by hand to remove accidental real words or unfortunate combinations, and stored in `pseudo_words`.
+- **Pseudo-words:** about 400 two-character strings (at least 40 per band) built from common characters. A one-off script (`scripts/pseudowords`) generates candidates that are not CC-CEDICT entries in either order, and whose characters never sit side by side in the example sentences. They are then reviewed by hand to remove accidental real words or unfortunate combinations, and stored in `pseudo_words`.
 - **Meaning-question options:** the word's first definition plus three distractor definitions from other entries in the same band.
 
 ### 9.3 Procedure
@@ -881,7 +886,14 @@ It asserts:
 
 Cautious accuracy depends on how many known words they skip (HSK 2.0 runs): 25% skipped gives 42%, 15% gives 65%, 10% gives 71%, 5% gives 81%. This is why the instruction in §9.3 step 3 matters. Asking meaning questions about untapped words was also tried; it raised cautious accuracy only to about 49% and added time, so it isn't used.
 
-The Go test should reproduce these numbers, and the measured results go in the README. This test is also the tool for tuning thresholds such as 0.8, 0.4 and 0.7.
+**Go results** from `TestPlacementSimulation` (`internal/learner`; 1,000 runs per profile, learners spread across every level, start band up to one off from the truth):
+
+| Version | Honest | Over-claimer | Cautious |
+|---|---|---|---|
+| Default, 30 words | 88% | 78% | 28%, with 0% overestimated |
+| Sharpen, up to 60 words | 92% | 83% | 26%, with 0% overestimated |
+
+The test checks the targets above on every run; these numbers go in the README in M7. This test is also the tool for tuning thresholds such as 0.8, 0.4 and 0.7.
 
 ### 9.10 Words for you
 The home screen shows up to 5 words worth learning next (PRD V11, FR-V-10). No AI is involved: the choice comes from the dictionary, HSK levels, frequency and `Knowledge()`.
@@ -928,7 +940,7 @@ Base path `/v1`. JSON; errors use RFC 9457 `application/problem+json`. Cursor pa
 | `stats.rollup` | Nightly | Daily aggregates per user |
 | `ai_cache.expire` | Nightly | Deletes expired rows |
 | `learner.recompute` | Nightly, and after each check | §9.7 |
-| `placement.abandon` | Hourly | Marks checks idle for 24 hours as abandoned (a result is still produced from the screens answered) |
+| `placement.abandon` | Hourly | Marks checks idle for 24 hours as abandoned (a result is still produced from the screens answered). Runs in the learner scheduler's hourly tick, not as a queued job |
 | `reminders.send` | The reminder scheduler, each minute | §11.1 |
 
 **Worker loop:**
