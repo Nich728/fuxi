@@ -136,6 +136,41 @@ type Note struct {
 	CreatedAt  time.Time
 }
 
+type PlacementItem struct {
+	SessionID  uuid.UUID
+	Seq        int16
+	Screen     int16
+	Slot       *int16
+	Kind       string
+	EntryID    *int64
+	PseudoID   *int32
+	Band       int16
+	Text       string
+	Options    []byte
+	Answer     *string
+	AnsweredAt *time.Time
+}
+
+type PlacementSession struct {
+	ID         uuid.UUID
+	UserID     uuid.UUID
+	SelfReport string
+	Status     string
+	WordCap    int16
+	State      json.RawMessage
+	Result     []byte
+	Applied    *string
+	StartedAt  time.Time
+	UpdatedAt  time.Time
+	FinishedAt *time.Time
+}
+
+type PseudoWord struct {
+	ID   int32
+	Text string
+	Band int16
+}
+
 type PushSubscription struct {
 	ID         uuid.UUID
 	UserID     uuid.UUID

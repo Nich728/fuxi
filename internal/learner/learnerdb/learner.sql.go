@@ -14,6 +14,104 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+const answerPlacementItem = `-- name: AnswerPlacementItem :exec
+UPDATE placement_items SET answer = $1, answered_at = $2::timestamptz
+WHERE session_id = $3 AND seq = $4
+`
+
+type AnswerPlacementItemParams struct {
+	Answer     *string
+	AnsweredAt time.Time
+	SessionID  uuid.UUID
+	Seq        int16
+}
+
+func (q *Queries) AnswerPlacementItem(ctx context.Context, arg AnswerPlacementItemParams) error {
+	_, err := q.db.Exec(ctx, answerPlacementItem,
+		arg.Answer,
+		arg.AnsweredAt,
+		arg.SessionID,
+		arg.Seq,
+	)
+	return err
+}
+
+const bandPseudoWords = `-- name: BandPseudoWords :many
+SELECT id, text FROM pseudo_words WHERE band = $1 ORDER BY id
+`
+
+type BandPseudoWordsRow struct {
+	ID   int32
+	Text string
+}
+
+// Every made-up word of a band, once a user has seen them all.
+func (q *Queries) BandPseudoWords(ctx context.Context, band int16) ([]BandPseudoWordsRow, error) {
+	rows, err := q.db.Query(ctx, bandPseudoWords, band)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []BandPseudoWordsRow{}
+	for rows.Next() {
+		var i BandPseudoWordsRow
+		if err := rows.Scan(&i.ID, &i.Text); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const createPlacement = `-- name: CreatePlacement :one
+
+INSERT INTO placement_sessions (id, user_id, self_report, word_cap, state, started_at, updated_at)
+VALUES ($1, $2, $3, $4, $5,
+        $6::timestamptz, $6::timestamptz)
+ON CONFLICT (id) DO NOTHING
+RETURNING id, user_id, self_report, status, word_cap, state, result, applied, started_at, updated_at, finished_at
+`
+
+type CreatePlacementParams struct {
+	ID         uuid.UUID
+	UserID     uuid.UUID
+	SelfReport string
+	WordCap    int16
+	State      json.RawMessage
+	Now        time.Time
+}
+
+// The vocabulary check (SYSTEM_DESIGN §9.3, §9.8).
+// A retried start with the same id inserts nothing and returns no row.
+func (q *Queries) CreatePlacement(ctx context.Context, arg CreatePlacementParams) (PlacementSession, error) {
+	row := q.db.QueryRow(ctx, createPlacement,
+		arg.ID,
+		arg.UserID,
+		arg.SelfReport,
+		arg.WordCap,
+		arg.State,
+		arg.Now,
+	)
+	var i PlacementSession
+	err := row.Scan(
+		&i.ID,
+		&i.UserID,
+		&i.SelfReport,
+		&i.Status,
+		&i.WordCap,
+		&i.State,
+		&i.Result,
+		&i.Applied,
+		&i.StartedAt,
+		&i.UpdatedAt,
+		&i.FinishedAt,
+	)
+	return i, err
+}
+
 const deleteKnowledge = `-- name: DeleteKnowledge :execrows
 DELETE FROM word_knowledge WHERE user_id = $1 AND entry_id = $2
 `
@@ -59,6 +157,34 @@ func (q *Queries) FailKnown(ctx context.Context, arg FailKnownParams) (int64, er
 	return result.RowsAffected(), nil
 }
 
+const getPlacement = `-- name: GetPlacement :one
+SELECT id, user_id, self_report, status, word_cap, state, result, applied, started_at, updated_at, finished_at FROM placement_sessions WHERE id = $1 AND user_id = $2
+`
+
+type GetPlacementParams struct {
+	ID     uuid.UUID
+	UserID uuid.UUID
+}
+
+func (q *Queries) GetPlacement(ctx context.Context, arg GetPlacementParams) (PlacementSession, error) {
+	row := q.db.QueryRow(ctx, getPlacement, arg.ID, arg.UserID)
+	var i PlacementSession
+	err := row.Scan(
+		&i.ID,
+		&i.UserID,
+		&i.SelfReport,
+		&i.Status,
+		&i.WordCap,
+		&i.State,
+		&i.Result,
+		&i.Applied,
+		&i.StartedAt,
+		&i.UpdatedAt,
+		&i.FinishedAt,
+	)
+	return i, err
+}
+
 const getProfile = `-- name: GetProfile :one
 SELECT user_id, band_scheme, band_estimates, prior, assumed_known_bands, vocab_estimate, level, source, updated_at FROM learner_profiles WHERE user_id = $1
 `
@@ -78,6 +204,73 @@ func (q *Queries) GetProfile(ctx context.Context, userID uuid.UUID) (LearnerProf
 		&i.UpdatedAt,
 	)
 	return i, err
+}
+
+const idlePlacements = `-- name: IdlePlacements :many
+SELECT id, user_id FROM placement_sessions
+WHERE status = 'in_progress' AND updated_at < $1::timestamptz
+ORDER BY updated_at
+`
+
+type IdlePlacementsRow struct {
+	ID     uuid.UUID
+	UserID uuid.UUID
+}
+
+// Checks nobody has answered since before, for placement.abandon.
+func (q *Queries) IdlePlacements(ctx context.Context, before time.Time) ([]IdlePlacementsRow, error) {
+	rows, err := q.db.Query(ctx, idlePlacements, before)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []IdlePlacementsRow{}
+	for rows.Next() {
+		var i IdlePlacementsRow
+		if err := rows.Scan(&i.ID, &i.UserID); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const insertPlacementItem = `-- name: InsertPlacementItem :exec
+INSERT INTO placement_items (session_id, seq, screen, slot, kind, entry_id, pseudo_id, band, text, options)
+VALUES ($1, $2, $3, $4, $5,
+        $6, $7, $8, $9, $10)
+`
+
+type InsertPlacementItemParams struct {
+	SessionID uuid.UUID
+	Seq       int16
+	Screen    int16
+	Slot      *int16
+	Kind      string
+	EntryID   *int64
+	PseudoID  *int32
+	Band      int16
+	Text      string
+	Options   []byte
+}
+
+func (q *Queries) InsertPlacementItem(ctx context.Context, arg InsertPlacementItemParams) error {
+	_, err := q.db.Exec(ctx, insertPlacementItem,
+		arg.SessionID,
+		arg.Seq,
+		arg.Screen,
+		arg.Slot,
+		arg.Kind,
+		arg.EntryID,
+		arg.PseudoID,
+		arg.Band,
+		arg.Text,
+		arg.Options,
+	)
+	return err
 }
 
 const listEvidenceRows = `-- name: ListEvidenceRows :many
@@ -152,6 +345,44 @@ func (q *Queries) ListKnowledge(ctx context.Context, arg ListKnowledgeParams) ([
 	return items, nil
 }
 
+const listPlacementItems = `-- name: ListPlacementItems :many
+SELECT session_id, seq, screen, slot, kind, entry_id, pseudo_id, band, text, options, answer, answered_at FROM placement_items WHERE session_id = $1 ORDER BY seq
+`
+
+// The caller has checked that the session is the user's.
+func (q *Queries) ListPlacementItems(ctx context.Context, sessionID uuid.UUID) ([]PlacementItem, error) {
+	rows, err := q.db.Query(ctx, listPlacementItems, sessionID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []PlacementItem{}
+	for rows.Next() {
+		var i PlacementItem
+		if err := rows.Scan(
+			&i.SessionID,
+			&i.Seq,
+			&i.Screen,
+			&i.Slot,
+			&i.Kind,
+			&i.EntryID,
+			&i.PseudoID,
+			&i.Band,
+			&i.Text,
+			&i.Options,
+			&i.Answer,
+			&i.AnsweredAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listProfileUsers = `-- name: ListProfileUsers :many
 SELECT user_id FROM learner_profiles ORDER BY user_id
 `
@@ -175,6 +406,109 @@ func (q *Queries) ListProfileUsers(ctx context.Context) ([]uuid.UUID, error) {
 		return nil, err
 	}
 	return items, nil
+}
+
+const lockPlacement = `-- name: LockPlacement :one
+SELECT id, user_id, self_report, status, word_cap, state, result, applied, started_at, updated_at, finished_at FROM placement_sessions WHERE id = $1 AND user_id = $2 FOR UPDATE
+`
+
+type LockPlacementParams struct {
+	ID     uuid.UUID
+	UserID uuid.UUID
+}
+
+func (q *Queries) LockPlacement(ctx context.Context, arg LockPlacementParams) (PlacementSession, error) {
+	row := q.db.QueryRow(ctx, lockPlacement, arg.ID, arg.UserID)
+	var i PlacementSession
+	err := row.Scan(
+		&i.ID,
+		&i.UserID,
+		&i.SelfReport,
+		&i.Status,
+		&i.WordCap,
+		&i.State,
+		&i.Result,
+		&i.Applied,
+		&i.StartedAt,
+		&i.UpdatedAt,
+		&i.FinishedAt,
+	)
+	return i, err
+}
+
+const unseenPseudoWords = `-- name: UnseenPseudoWords :many
+SELECT p.id, p.text FROM pseudo_words p
+WHERE p.band = $1 AND NOT EXISTS (
+    SELECT 1 FROM placement_items i JOIN placement_sessions s ON s.id = i.session_id
+    WHERE s.user_id = $2 AND i.pseudo_id = p.id)
+ORDER BY p.id
+`
+
+type UnseenPseudoWordsParams struct {
+	Band   int16
+	UserID uuid.UUID
+}
+
+type UnseenPseudoWordsRow struct {
+	ID   int32
+	Text string
+}
+
+// A band's made-up words this user hasn't been shown in any check, so a
+// retake can't be passed by remembering them.
+func (q *Queries) UnseenPseudoWords(ctx context.Context, arg UnseenPseudoWordsParams) ([]UnseenPseudoWordsRow, error) {
+	rows, err := q.db.Query(ctx, unseenPseudoWords, arg.Band, arg.UserID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []UnseenPseudoWordsRow{}
+	for rows.Next() {
+		var i UnseenPseudoWordsRow
+		if err := rows.Scan(&i.ID, &i.Text); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const updatePlacement = `-- name: UpdatePlacement :exec
+UPDATE placement_sessions
+SET status = $1, word_cap = $2, state = $3,
+    result = $4, applied = $5,
+    updated_at = $6::timestamptz, finished_at = $7::timestamptz
+WHERE id = $8 AND user_id = $9
+`
+
+type UpdatePlacementParams struct {
+	Status     string
+	WordCap    int16
+	State      json.RawMessage
+	Result     []byte
+	Applied    *string
+	UpdatedAt  time.Time
+	FinishedAt *time.Time
+	ID         uuid.UUID
+	UserID     uuid.UUID
+}
+
+func (q *Queries) UpdatePlacement(ctx context.Context, arg UpdatePlacementParams) error {
+	_, err := q.db.Exec(ctx, updatePlacement,
+		arg.Status,
+		arg.WordCap,
+		arg.State,
+		arg.Result,
+		arg.Applied,
+		arg.UpdatedAt,
+		arg.FinishedAt,
+		arg.ID,
+		arg.UserID,
+	)
+	return err
 }
 
 const upsertKnowledge = `-- name: UpsertKnowledge :one
@@ -223,6 +557,41 @@ func (q *Queries) UpsertKnowledge(ctx context.Context, arg UpsertKnowledgeParams
 		&i.UpdatedAt,
 	)
 	return i, err
+}
+
+const upsertPlacementKnowledge = `-- name: UpsertPlacementKnowledge :exec
+INSERT INTO word_knowledge (id, user_id, entry_id, status, source, confidence, field_hlc, updated_at)
+VALUES ($1, $2, $3, $4, 'placement',
+        $5, $6, $7::timestamptz)
+ON CONFLICT (user_id, entry_id) DO UPDATE
+SET status = EXCLUDED.status, confidence = EXCLUDED.confidence,
+    field_hlc = word_knowledge.field_hlc || EXCLUDED.field_hlc, updated_at = EXCLUDED.updated_at
+WHERE word_knowledge.source = 'placement'
+`
+
+type UpsertPlacementKnowledgeParams struct {
+	ID         uuid.UUID
+	UserID     uuid.UUID
+	EntryID    int64
+	Status     string
+	Confidence float32
+	FieldHlc   json.RawMessage
+	UpdatedAt  time.Time
+}
+
+// A check's answer for one word (SYSTEM_DESIGN §9.5). It never overwrites
+// what the user said by hand or what reviews showed.
+func (q *Queries) UpsertPlacementKnowledge(ctx context.Context, arg UpsertPlacementKnowledgeParams) error {
+	_, err := q.db.Exec(ctx, upsertPlacementKnowledge,
+		arg.ID,
+		arg.UserID,
+		arg.EntryID,
+		arg.Status,
+		arg.Confidence,
+		arg.FieldHlc,
+		arg.UpdatedAt,
+	)
+	return err
 }
 
 const upsertProfile = `-- name: UpsertProfile :one
