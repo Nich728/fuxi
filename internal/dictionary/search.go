@@ -385,3 +385,28 @@ func (s *Service) BandSizes(ctx context.Context) (map[int]int, error) {
 	}
 	return out, nil
 }
+
+// BandWords returns the words of the given HSK bands (1–7), one entry per
+// word as LevelWords lists them, most frequent first (SYSTEM_DESIGN §9.10).
+func (s *Service) BandWords(ctx context.Context, bands []int) ([]Entry, error) {
+	bs := make([]int16, 0, len(bands))
+	for _, b := range bands {
+		if b < 1 || b > 7 {
+			return nil, ErrBadLevel
+		}
+		bs = append(bs, int16(b))
+	}
+	if len(bs) == 0 {
+		return nil, nil
+	}
+	rows, err := s.q.BandWords(ctx, bs)
+	if err != nil {
+		return nil, fmt.Errorf("band words: %w", err)
+	}
+	out := make([]Entry, len(rows))
+	for i, r := range rows {
+		band := int(r.Band)
+		out[i] = Entry{ID: r.ID, Simplified: r.Simplified, Pinyin: r.PinyinMarked, Definitions: r.Definitions, HSKLevel: &band}
+	}
+	return out, nil
+}

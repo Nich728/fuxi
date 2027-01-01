@@ -1,11 +1,14 @@
 import { useEffect, useState, type CSSProperties } from 'react'
 import { Link } from 'wouter'
 import { api } from '../api/client'
-import type { Deck, Queue, Summary } from '../api/types'
-import { ArrowIcon, SearchIcon, SettingsIcon } from '../components/Icons'
-import { Empty, ErrorState, Loading, Screen, SlideLink, WeekDots } from '../components/ui'
+import type { Deck, Queue, SuggestedWord, Summary } from '../api/types'
+import { rememberDeck, useApp } from '../app/state'
+import { AddToDeck } from '../components/AddToDeck'
+import { ArrowIcon, CheckIcon, PlusIcon, SearchIcon, SettingsIcon } from '../components/Icons'
+import { LevelInvite } from '../components/Level'
+import { Empty, ErrorState, Loading, Pinyin, Screen, SlideLink, WeekDots } from '../components/ui'
 import { useCountUp } from '../lib/useCountUp'
-import { chineseDate, plural, sessionMinutes } from '../lib/format'
+import { chineseDate, hskLabel, plural, sessionMinutes } from '../lib/format'
 import { celebrated, celebrationPending, homeIntroPending, homeIntroPlayed } from '../lib/motion'
 import { laterToday } from '../lib/queue'
 import { useResource } from '../lib/useResource'
@@ -29,7 +32,7 @@ export function HomeScreen() {
           <Loading />
         </>
       ) : (
-        <HomeBody {...res.data} />
+        <HomeBody {...res.data} decksChanged={res.reload} />
       )}
     </Screen>
   )
@@ -52,7 +55,17 @@ function todayLine(due: number, fresh: number): string {
   return `${parts.join(' and ')}, about ${plural(sessionMinutes(due, fresh), 'minute')}.`
 }
 
-function HomeBody({ summary, decks, queue }: { summary: Summary; decks: Deck[]; queue: Queue }) {
+function HomeBody({
+  summary,
+  decks,
+  queue,
+  decksChanged,
+}: {
+  summary: Summary
+  decks: Deck[]
+  queue: Queue
+  decksChanged: () => void
+}) {
   // One-shot moments (system.md motion): read while rendering, marked done after.
   const [intro] = useState(homeIntroPending)
   const [celebrate] = useState(celebrationPending)
@@ -132,6 +145,8 @@ function HomeBody({ summary, decks, queue }: { summary: Summary; decks: Deck[]; 
         <span>Look up a word</span>
       </Link>
 
+      <WordsForYou decks={decks} decksChanged={decksChanged} className={intro ? 'fade-up' : ''} style={intro ? ({ '--d': '340ms' } as CSSProperties) : undefined} />
+
       <h2 className={`label section-label ${intro ? 'fade-up' : ''}`} {...fade(360)}>
         This week
       </h2>
@@ -162,5 +177,135 @@ function HomeBody({ summary, decks, queue }: { summary: Summary; decks: Deck[]; 
         })}
       </ul>
     </>
+  )
+}
+
+const pause = (ms: number) => new Promise((r) => setTimeout(r, ms))
+
+/**
+ * Words for you (SYSTEM_DESIGN §9.10, PRD V11): up to five words worth
+ * learning next, the same all study day. + adds one to a deck; Know is
+ * "I already know this". Before a level exists, an invitation to the check.
+ * If the list can't load, the section stays out of the way.
+ */
+function WordsForYou({
+  decks,
+  decksChanged,
+  className,
+  style,
+}: {
+  decks: Deck[]
+  decksChanged: () => void
+  className: string
+  style?: CSSProperties
+}) {
+  const res = useResource(() => api.suggestions())
+  const { toast } = useApp()
+  const [adding, setAdding] = useState<SuggestedWord>()
+  const [known, setKnown] = useState<Set<number>>(() => new Set())
+  const [striking, setStriking] = useState<number>()
+  const [added, setAdded] = useState<Set<number>>(() => new Set())
+  if (!res.data) return null
+  const { band, words } = res.data
+  if (band !== null && words.length === 0) return null
+  const toggled = (set: Set<number>, id: number, on: boolean) => {
+    const next = new Set(set)
+    if (on) next.add(id)
+    else next.delete(id)
+    return next
+  }
+
+  async function know(w: SuggestedWord) {
+    setStriking(w.entry_id)
+    try {
+      await Promise.all([api.markKnown(w.entry_id), pause(320)])
+      setKnown((k) => toggled(k, w.entry_id, true))
+      toast('Marked as known.', { label: 'Undo', run: () => undo(w) })
+    } catch (e) {
+      toast((e as Error).message)
+    } finally {
+      setStriking(undefined)
+    }
+  }
+
+  async function undo(w: SuggestedWord) {
+    try {
+      await api.unmarkKnown(w.entry_id)
+      setKnown((k) => toggled(k, w.entry_id, false))
+    } catch (e) {
+      toast((e as Error).message)
+    }
+  }
+
+  return (
+    <section className={`wfy ${className}`} style={style} aria-labelledby="wfy-title">
+      <div className="wfy-head section-label">
+        <h2 id="wfy-title" className="label">
+          Words for you
+        </h2>
+        {band !== null && <span className="label gold">{hskLabel(band)}</span>}
+      </div>
+      {band === null ? (
+        <LevelInvite />
+      ) : (
+        <ul className="wfy-rows">
+          {words.map((w) => {
+            const isKnown = known.has(w.entry_id)
+            const isAdded = added.has(w.entry_id)
+            return (
+              <li key={w.entry_id} className="wfy-row">
+                <Link href={`/word/${w.entry_id}`} className="wfy-word">
+                  <span className="hanzi wfy-hanzi" lang="zh-Hans">
+                    {w.simplified}
+                  </span>
+                  <span className="wfy-text">
+                    <Pinyin text={w.pinyin} className="wfy-pinyin" />
+                    <span className="serif wfy-meaning">{w.meaning}</span>
+                  </span>
+                </Link>
+                {isKnown ? (
+                  <span className="known-state wfy-known">
+                    <CheckIcon size={14} /> Known
+                  </span>
+                ) : (
+                  <button
+                    className={`link-btn know-link wfy-know ${striking === w.entry_id ? 'is-striking' : ''}`}
+                    onClick={() => know(w)}
+                    disabled={striking !== undefined || isAdded}
+                    aria-label={`I already know ${w.simplified}`}
+                  >
+                    Know
+                  </button>
+                )}
+                <button
+                  className="btn wfy-add"
+                  onClick={() => setAdding(w)}
+                  disabled={isKnown || isAdded}
+                  aria-label={isAdded ? `${w.simplified} added` : `Add ${w.simplified} to a deck`}
+                >
+                  {isAdded ? <CheckIcon size={16} /> : <PlusIcon size={18} />}
+                </button>
+              </li>
+            )
+          })}
+        </ul>
+      )}
+      {adding && (
+        <AddToDeck
+          open
+          onOpenChange={(o) => !o && setAdding(undefined)}
+          entry={{ id: adding.entry_id, simplified: adding.simplified }}
+          decks={decks}
+          inDecks={new Set()}
+          onAdded={(_, deck) => {
+            rememberDeck(deck.id)
+            setAdded((a) => toggled(a, adding.entry_id, true))
+            setAdding(undefined)
+            toast(`Added ${adding.simplified} to ${deck.name}.`)
+            decksChanged()
+          }}
+        />
+      )}
+    </section>
   )
 }

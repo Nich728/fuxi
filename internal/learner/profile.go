@@ -60,6 +60,9 @@ type DictBands interface {
 	EntryBands(ctx context.Context, ids []int64) (map[int64]int, error)
 	// BandSizes returns the number of words in each band.
 	BandSizes(ctx context.Context) (map[int]int, error)
+	// BandWords returns the words of the bands, one entry per word, most
+	// frequent first (SYSTEM_DESIGN §9.10).
+	BandWords(ctx context.Context, bands []int) ([]Word, error)
 }
 
 // Profile returns the user's level, or nil before a check or a hand-set level.

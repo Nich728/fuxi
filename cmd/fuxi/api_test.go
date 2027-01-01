@@ -497,8 +497,10 @@ func TestAuthorization(t *testing.T) {
 		"POST /v1/placement/sessions/{id}/finish":          {{"POST", "/v1/placement/sessions/" + aCheck + "/finish", nil, 404}},
 		"POST /v1/placement/sessions/{id}/sharpen":         {{"POST", "/v1/placement/sessions/" + aCheck + "/sharpen", nil, 404}},
 		"POST /v1/placement/sessions/{id}/apply":           {{"POST", "/v1/placement/sessions/" + aCheck + "/apply", map[string]any{"mode": "mark_known"}, 404}},
-		"GET /v1/push/key":                                 {{"GET", "/v1/push/key", nil, 200}},
-		"GET /v1/push/subscriptions/{id}":                  {{"GET", "/v1/push/subscriptions/" + aPush, nil, 404}},
+		// Bob's words for you come from his own level, decks and knowledge only.
+		"GET /v1/learner/suggestions":     {{"GET", "/v1/learner/suggestions", nil, 200}},
+		"GET /v1/push/key":                {{"GET", "/v1/push/key", nil, 200}},
+		"GET /v1/push/subscriptions/{id}": {{"GET", "/v1/push/subscriptions/" + aPush, nil, 404}},
 		// Bob can't take over Alice's subscription id to change her reminder.
 		"PUT /v1/push/subscriptions/{id}":       {{"PUT", "/v1/push/subscriptions/" + aPush, pushBody("https://push.example.com/bob"), 404}},
 		"DELETE /v1/push/subscriptions/{id}":    {{"DELETE", "/v1/push/subscriptions/" + aPush, nil, 404}},

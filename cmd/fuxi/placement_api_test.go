@@ -7,7 +7,6 @@ import (
 	"time"
 
 	"github.com/Nich728/fuxi/internal/dictionary"
-	"github.com/Nich728/fuxi/internal/learner"
 )
 
 // TestPlacementCheck plays the vocabulary check through the API (SYSTEM_DESIGN
@@ -201,7 +200,7 @@ func TestPlacementCheck(t *testing.T) {
 	idle := newID()
 	a.must(201, me, "POST", "/v1/placement/sessions", map[string]any{"id": idle, "self_report": "6_12m"})
 	a.must(200, me, "POST", path(idle, "/screens/1"), map[string]any{"tapped": []int{0, 1, 2, 3, 4}})
-	svc := learner.NewService(a.pool, a.clock, learnerCards{a.study()}, dictionary.NewService(a.pool))
+	svc := newLearner(a.pool, a.clock, a.study(), dictionary.NewService(a.pool))
 	if n, err := svc.AbandonIdle(ctx); err != nil || n != 0 {
 		t.Fatalf("abandon before a day = %d, %v", n, err)
 	}

@@ -1203,6 +1203,45 @@ func (q *Queries) NoteOwner(ctx context.Context, id uuid.UUID) (uuid.UUID, error
 	return user_id, err
 }
 
+const notedWords = `-- name: NotedWords :many
+SELECT DISTINCT entry_id, coalesce(fields->>'hanzi', '')::text AS hanzi FROM notes
+WHERE user_id = $1 AND kind = 'word' AND deleted_hlc IS NULL
+  AND (entry_id = ANY($2::bigint[]) OR fields->>'hanzi' = ANY($3::text[]))
+`
+
+type NotedWordsParams struct {
+	UserID   uuid.UUID
+	EntryIds []int64
+	Hanzi    []string
+}
+
+type NotedWordsRow struct {
+	EntryID *int64
+	Hanzi   string
+}
+
+// Which of these words have a note in any of the user's decks, suspended or
+// not, by entry or by hanzi: words for you leaves them out (SYSTEM_DESIGN §9.10).
+func (q *Queries) NotedWords(ctx context.Context, arg NotedWordsParams) ([]NotedWordsRow, error) {
+	rows, err := q.db.Query(ctx, notedWords, arg.UserID, arg.EntryIds, arg.Hanzi)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []NotedWordsRow{}
+	for rows.Next() {
+		var i NotedWordsRow
+		if err := rows.Scan(&i.EntryID, &i.Hanzi); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const recognitionEvidence = `-- name: RecognitionEvidence :many
 SELECT n.entry_id::bigint AS entry_id, cs.stability,
        (SELECT rl.rating FROM review_logs rl WHERE rl.card_id = c.id

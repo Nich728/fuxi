@@ -154,6 +154,40 @@ export interface Knowledge {
   source: 'placement' | 'manual' | 'review'
 }
 
+/** One HSK band's estimate; band 7 is HSK 7–9. */
+export interface BandEstimate {
+  band: number
+  estimate: number
+  assumed_known: boolean
+}
+
+/** The learner level (GET /v1/learner/profile, SYSTEM_DESIGN §9.7). */
+export interface Profile {
+  level: number
+  vocab_estimate: number
+  bands: BandEstimate[]
+  source: 'placement' | 'manual' | 'recomputed'
+  /** What the check or the hand-set level said, before reviews moved it. */
+  prior_level: number
+  prior_source: 'placement' | 'manual'
+  prior_at: string
+  updated_at: string
+}
+
+/** A word for you on the home screen (SYSTEM_DESIGN §9.10). */
+export interface SuggestedWord {
+  entry_id: number
+  simplified: string
+  pinyin: string
+  meaning: string
+}
+
+export interface Suggestions {
+  /** The learner's band (7 is HSK 7–9), or null before a level exists. */
+  band: number | null
+  words: SuggestedWord[]
+}
+
 export interface ImportResult {
   imported: number
   skipped: number // the deck already had that hanzi

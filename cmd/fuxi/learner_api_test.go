@@ -36,7 +36,7 @@ func TestLearnerLevel(t *testing.T) {
 	level(cidian, 3)
 	device := newID()
 	a.must(200, me, "PUT", "/v1/devices/"+device, map[string]any{"name": "Pixel"})
-	svc := learner.NewService(a.pool, a.clock, learnerCards{a.study()}, dictionary.NewService(a.pool))
+	svc := newLearner(a.pool, a.clock, a.study(), dictionary.NewService(a.pool))
 	var user uuid.UUID
 	if err := a.pool.QueryRow(ctx, `SELECT id FROM users WHERE email = $1`, me).Scan(&user); err != nil {
 		t.Fatal(err)

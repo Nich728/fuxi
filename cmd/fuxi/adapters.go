@@ -6,6 +6,7 @@ import (
 	"strings"
 
 	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/Nich728/fuxi/internal/dictionary"
 	"github.com/Nich728/fuxi/internal/identity"
@@ -101,7 +102,8 @@ func newReminders(pool reminders.DB, clk clock.Clock, ids *identity.Service, stu
 }
 
 // learnerCards gives internal/learner what it needs from internal/study:
-// suspending a word's new cards, and its recognition cards as evidence.
+// suspending a word's new cards, its recognition cards as evidence, and for
+// words for you the words already in decks and the study day.
 type learnerCards struct{ *study.Service }
 
 func (c learnerCards) RecognitionEvidence(ctx context.Context, userID uuid.UUID, entryIDs []int64) ([]learner.CardEvidence, error) {
@@ -114,6 +116,27 @@ func (c learnerCards) RecognitionEvidence(ctx context.Context, userID uuid.UUID,
 		out[i] = learner.CardEvidence{EntryID: e.EntryID, Stability: e.Stability, LastRating: e.LastRating}
 	}
 	return out, nil
+}
+
+// learnerDict gives internal/learner the dictionary's HSK bands and, for
+// words for you, a band's words (SYSTEM_DESIGN §9.10).
+type learnerDict struct{ *dictionary.Service }
+
+func (d learnerDict) BandWords(ctx context.Context, bands []int) ([]learner.Word, error) {
+	es, err := d.Service.BandWords(ctx, bands)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]learner.Word, len(es))
+	for i, e := range es {
+		out[i] = learner.Word{EntryID: e.ID, Simplified: e.Simplified, Pinyin: e.Pinyin, Meaning: strings.Join(e.Definitions, "; ")}
+	}
+	return out, nil
+}
+
+// newLearner returns the learner service wired to study and the dictionary.
+func newLearner(pool *pgxpool.Pool, clk clock.Clock, studySvc *study.Service, dictSvc *dictionary.Service) *learner.Service {
+	return learner.NewService(pool, clk, learnerCards{studySvc}, learnerCards{studySvc}, learnerDict{dictSvc})
 }
 
 // learnerWords gives the vocabulary check each HSK band's words from
