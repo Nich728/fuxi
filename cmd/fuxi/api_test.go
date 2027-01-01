@@ -414,6 +414,8 @@ func TestAuthorization(t *testing.T) {
 	a.must(200, alice, "PUT", "/v1/knowledge/"+itoa(mao), map[string]any{"status": "known"})
 	// Her level, set by hand.
 	a.must(200, alice, "PUT", "/v1/learner/profile/level", map[string]any{"band": 4})
+	aCheck := newID()
+	a.must(201, alice, "POST", "/v1/placement/sessions", map[string]any{"id": aCheck, "self_report": "never"})
 	// Her phone's daily reminder.
 	aPush := newID()
 	pushBody := func(endpoint string) map[string]any {
@@ -434,7 +436,7 @@ func TestAuthorization(t *testing.T) {
 
 	// Strings that must never appear in a response to Bob.
 	secrets := []string{alice, aliceMe["id"].(string), aDevice, aDeck, aNote, aDictNote, aCard, aReview, "alice secret", "Alice deck", "Alice phone",
-		aPush, "alice-endpoint"}
+		aPush, "alice-endpoint", aCheck}
 
 	type attempt struct {
 		method, path string
@@ -486,9 +488,17 @@ func TestAuthorization(t *testing.T) {
 		// Bob has no level of his own; Alice's isn't his to read.
 		"GET /v1/learner/profile": {{"GET", "/v1/learner/profile", nil, 200}},
 		// Setting his level only writes his own profile.
-		"PUT /v1/learner/profile/level":   {{"PUT", "/v1/learner/profile/level", map[string]any{"band": 1}, 200}},
-		"GET /v1/push/key":                {{"GET", "/v1/push/key", nil, 200}},
-		"GET /v1/push/subscriptions/{id}": {{"GET", "/v1/push/subscriptions/" + aPush, nil, 404}},
+		"PUT /v1/learner/profile/level": {{"PUT", "/v1/learner/profile/level", map[string]any{"band": 1}, 200}},
+		// Alice's check id is taken, not Bob's to start or read.
+		"POST /v1/placement/sessions":                      {{"POST", "/v1/placement/sessions", map[string]any{"id": aCheck, "self_report": "never"}, 409}},
+		"GET /v1/placement/sessions/{id}":                  {{"GET", "/v1/placement/sessions/" + aCheck, nil, 404}},
+		"POST /v1/placement/sessions/{id}/screens/{n}":     {{"POST", "/v1/placement/sessions/" + aCheck + "/screens/1", map[string]any{"tapped": []int{0}}, 404}},
+		"POST /v1/placement/sessions/{id}/questions/{seq}": {{"POST", "/v1/placement/sessions/" + aCheck + "/questions/6", map[string]any{"choice": 0}, 404}},
+		"POST /v1/placement/sessions/{id}/finish":          {{"POST", "/v1/placement/sessions/" + aCheck + "/finish", nil, 404}},
+		"POST /v1/placement/sessions/{id}/sharpen":         {{"POST", "/v1/placement/sessions/" + aCheck + "/sharpen", nil, 404}},
+		"POST /v1/placement/sessions/{id}/apply":           {{"POST", "/v1/placement/sessions/" + aCheck + "/apply", map[string]any{"mode": "mark_known"}, 404}},
+		"GET /v1/push/key":                                 {{"GET", "/v1/push/key", nil, 200}},
+		"GET /v1/push/subscriptions/{id}":                  {{"GET", "/v1/push/subscriptions/" + aPush, nil, 404}},
 		// Bob can't take over Alice's subscription id to change her reminder.
 		"PUT /v1/push/subscriptions/{id}":       {{"PUT", "/v1/push/subscriptions/" + aPush, pushBody("https://push.example.com/bob"), 404}},
 		"DELETE /v1/push/subscriptions/{id}":    {{"DELETE", "/v1/push/subscriptions/" + aPush, nil, 404}},
