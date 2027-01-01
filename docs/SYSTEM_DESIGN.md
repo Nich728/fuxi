@@ -861,6 +861,8 @@ The check is a starting estimate. These rules correct it, in both directions, as
 
 A screen sent to the client contains only slot numbers and the text to show; a meaning question contains only its text and four options. Neither reveals whether an item is a pseudo-word, or which option is correct. The server keeps the key.
 
+Once a check is finished, the result reveals which made-up words were shown and which were tapped (`decoys.shown`, `decoys.tapped`), so the learner sees when they fell for one.
+
 ### 9.9 Testing with simulated learners
 A Go test runs the real procedure against synthetic learners:
 - Each synthetic learner has a true known-probability per band, for example `[1.0, 0.95, 0.6, 0.2, 0.05, 0]`.
