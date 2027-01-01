@@ -115,9 +115,13 @@ func TestLearnerLevel(t *testing.T) {
 		t.Fatalf("猫 after Again = %v", s)
 	}
 
+	// A card still being learned says nothing about its band: 爱 (HSK 1),
+	// reviewed once, must not pull HSK 1 below the hand-set 0.9.
+	review(ai, 3)
+
 	// The nightly recompute blends the hand-set level (worth 10 words a band)
 	// with the evidence: 猫 (HSK 2) failed, 词典 (HSK 3) known.
-	// HSK 2: (0 + 10 × 0.9) / 11 = 0.82; HSK 3: (1 + 0) / 11 = 0.09.
+	// HSK 1: 0.9; HSK 2: (0 + 10 × 0.9) / 11 = 0.82; HSK 3: (1 + 0) / 11 = 0.09.
 	a.clock.Advance(24 * time.Hour)
 	if n, err := a.learnerTick(); n != 1 || err != nil {
 		t.Fatalf("tick: %d users, err %v", n, err)
@@ -134,7 +138,8 @@ func TestLearnerLevel(t *testing.T) {
 	p = a.must(200, me, "GET", "/v1/learner/profile", nil)["profile"].(map[string]any)
 	bands = list(p, "bands")
 	if p["source"] != "recomputed" || p["level"] != 2.1 || p["prior_level"] != 2.0 ||
-		bands[1]["estimate"] != 0.82 || bands[2]["estimate"] != 0.09 || bands[1]["assumed_known"] != false {
+		bands[0]["estimate"] != 0.9 || bands[1]["estimate"] != 0.82 || bands[2]["estimate"] != 0.09 ||
+		bands[1]["assumed_known"] != false {
 		t.Fatalf("recomputed profile = %v", p)
 	}
 	// HSK 1 is still assumed known.
