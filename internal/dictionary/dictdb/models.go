@@ -132,6 +132,12 @@ type Note struct {
 	CreatedAt  pgtype.Timestamptz
 }
 
+type PseudoWord struct {
+	ID   int32
+	Text string
+	Band int16
+}
+
 type PushSubscription struct {
 	ID         pgtype.UUID
 	UserID     pgtype.UUID

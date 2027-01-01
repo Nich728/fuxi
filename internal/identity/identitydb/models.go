@@ -136,6 +136,12 @@ type Note struct {
 	CreatedAt  time.Time
 }
 
+type PseudoWord struct {
+	ID   int32
+	Text string
+	Band int16
+}
+
 type PushSubscription struct {
 	ID         uuid.UUID
 	UserID     uuid.UUID
