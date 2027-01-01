@@ -60,24 +60,59 @@ describe('Words for you (SYSTEM_DESIGN §9.10)', () => {
     expect(s.queryByRole('listitem')).not.toBeInTheDocument()
   })
 
-  it('Know marks the word known, then says Known', async () => {
-    const { calls } = home(words, {
-      'PUT /knowledge/:id': () => ({ knowledge: { entry_id: 12, status: 'known', source: 'manual' }, cards_suspended: 0 }),
+  // A server that, like the real one, lists the first two words not yet handled.
+  const shelf = [...words.words, { entry_id: 13, simplified: '天气', pinyin: 'tiānqì', meaning: 'weather' }]
+  function server() {
+    const handled = new Set<number>()
+    const idOf = (path: string) => Number(path.split('/').at(-1))
+    return home(words, {
+      'GET /learner/suggestions': () => ({ band: 3, words: shelf.filter((w) => !handled.has(w.entry_id)).slice(0, 2) }),
+      'PUT /knowledge/:id': (c) => {
+        handled.add(idOf(c.path))
+        return { knowledge: { entry_id: idOf(c.path), status: 'known', source: 'manual' }, cards_suspended: 0 }
+      },
+      'DELETE /knowledge/:id': (c) => {
+        handled.delete(idOf(c.path))
+        return new Response(null, { status: 204 })
+      },
+      'POST /decks/:id/notes': (c) => {
+        handled.add((c.body as { entry_id: number }).entry_id)
+        return { ...(c.body as object), deck_id: 'd1', kind: 'word', fields: {}, tags: [], origin: 'search', created_at: '' }
+      },
     })
+  }
+  const hanzi = (s: Awaited<ReturnType<typeof section>>) =>
+    s.getAllByRole('listitem').map((li) => li.querySelector('.wfy-hanzi')!.textContent)
+
+  it('Know marks the word known and the next word takes its place; Undo brings it back', async () => {
+    const { calls } = server()
+    const user = userEvent.setup()
+    renderAt('/', <HomeScreen />)
+    const s = await section()
+    const before = hanzi(s)
+    await user.click(s.getByRole('button', { name: 'I already know 猫' }))
+    expect(await s.findByText('天气')).toBeInTheDocument()
+    expect(calls.find((c) => c.method === 'PUT')).toMatchObject({ path: '/knowledge/12', body: { status: 'known' } })
+    expect(hanzi(s)).toEqual(before.map((h) => (h === '猫' ? '天气' : h)))
+    // Keyboard focus carries on to the word that took the place.
+    expect(s.getByRole('button', { name: 'I already know 天气' })).toHaveFocus()
+
+    await user.click(screen.getByRole('button', { name: 'Undo' }))
+    await waitFor(() => expect(hanzi(s)).toEqual(before))
+  })
+
+  it('keeps the word when marking it fails', async () => {
+    home(words, { 'PUT /knowledge/:id': () => new Response(JSON.stringify({ detail: 'No luck.' }), { status: 500 }) })
     const user = userEvent.setup()
     renderAt('/', <HomeScreen />)
     const s = await section()
     await user.click(s.getByRole('button', { name: 'I already know 猫' }))
-    await s.findByText('Known')
-    expect(calls.find((c) => c.method === 'PUT')).toMatchObject({ path: '/knowledge/12', body: { status: 'known' } })
-    expect(s.queryByRole('button', { name: 'I already know 猫' })).not.toBeInTheDocument()
-    expect(s.getByRole('button', { name: 'I already know 词典' })).toBeInTheDocument()
+    expect(await screen.findByText('No luck.')).toBeInTheDocument()
+    expect(s.getByRole('button', { name: 'I already know 猫' })).toHaveAttribute('aria-disabled', 'false')
   })
 
   it('+ opens the deck sheet and adds the word from the dictionary', async () => {
-    const { calls } = home(words, {
-      'POST /decks/:id/notes': (c) => ({ ...(c.body as object), deck_id: 'd1', kind: 'word', fields: {}, tags: [], origin: 'search', created_at: '' }),
-    })
+    const { calls } = server()
     const user = userEvent.setup()
     renderAt('/', <HomeScreen />)
     const s = await section()
@@ -89,7 +124,8 @@ describe('Words for you (SYSTEM_DESIGN §9.10)', () => {
     const add = calls.find((c) => c.method === 'POST')!
     expect(add.path).toBe('/decks/d1/notes')
     expect(add.body).toMatchObject({ entry_id: 11 })
-    expect(await s.findByRole('button', { name: '词典 added' })).toBeDisabled()
     expect(await screen.findByText('Added 词典 to Class words.')).toBeInTheDocument()
+    expect(await s.findByText('天气')).toBeInTheDocument()
+    expect(s.queryByText('词典')).not.toBeInTheDocument()
   })
 })

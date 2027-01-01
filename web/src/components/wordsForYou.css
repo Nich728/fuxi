@@ -1,0 +1,86 @@
+/* Words for you (SYSTEM_DESIGN §9.10): label left, the band in gold right. */
+.wfy-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+}
+
+.wfy-rows {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.wfy-slot {
+  border-bottom: 1px solid var(--rule);
+}
+
+.wfy-row {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  min-height: 60px;
+}
+
+/* A handled word slides out; the next one rises in its place. */
+.wfy-row.is-leaving {
+  opacity: 0;
+  transform: translateX(16px);
+  pointer-events: none;
+  transition:
+    opacity 200ms var(--ease-out),
+    transform 200ms var(--ease-out);
+}
+
+.wfy-row.is-arriving {
+  animation: fade-up 260ms var(--ease-out) backwards;
+}
+
+.wfy-word {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 16px;
+  min-width: 0;
+  padding: 8px 0;
+  color: inherit;
+  text-decoration: none;
+}
+
+.wfy-hanzi {
+  flex: none;
+  font-size: 24px;
+}
+
+.wfy-text {
+  display: grid;
+  min-width: 0;
+}
+
+.wfy-pinyin {
+  font-size: 14px;
+}
+
+.wfy-meaning,
+.wfy-pinyin {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.wfy-meaning {
+  font-size: 14px;
+}
+
+.wfy-know {
+  flex: none;
+  min-height: 44px;
+}
+
+.wfy-add {
+  flex: none;
+  width: 34px;
+  min-height: 34px;
+  height: 34px;
+  padding: 0;
+}
