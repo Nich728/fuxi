@@ -902,7 +902,7 @@ The home screen shows up to 5 words worth learning next (PRD V11, FR-V-10). No A
 
 - **Candidates:** dictionary entries, one per word as for HSK decks (§6.8), in the learner's current band or the one above, ordered by frequency rank.
 - **Filtered out:** words `Knowledge()` reports as known or learning (§9.6), and words with a note in any of the user's decks, suspended or not. Study tells learner which entries are in decks through a small interface, as it does for HSK decks the other way round.
-- **Stable for the day:** the first 5 that survive, taken from a window of the 50 most frequent candidates and shuffled with a seed of the user id and the study day (§6.4), so the list doesn't change on every refresh but differs from day to day. A word drops out of the list as soon as it's added or marked known.
+- **Stable for the day:** the first 5 that survive, taken from a window of the 50 most frequent candidates and shuffled with a seed of the user id and the study day (§6.4), so the list doesn't change on every refresh but differs from day to day. A word drops out of the list as soon as it's added or marked known. The client then asks for the list again and puts the next word in the same place.
 - **Actions:** **+** opens the existing add-to-deck sheet (note fields from the dictionary, ADR-0009); **Know** is "I already know this" (`PUT /v1/knowledge/{entry_id}`), which also raises the level estimate (§9.7).
 - **No level yet:** before a check or a hand-set level (§9.8), the endpoint returns no words and the home screen shows an invitation to take the check.
 - **Cost:** one query over the band's words (at most about 5,600 for 7–9) with the same batched `Knowledge()` lookup; no table of its own and nothing to sync.

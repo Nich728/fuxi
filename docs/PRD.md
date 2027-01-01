@@ -251,7 +251,7 @@ Skipping is allowed at step 2 or 3. You then pick a level by hand, and the app r
 - **FR-V-7** If a known word is later failed in a review, it stops counting as known.
 - **FR-V-8** The learner level is recalculated at least daily from all of the above, and can move up as well as down.
 - **FR-V-9** Interrupted checks can be resumed: answering the same question twice (for example on a retry) records it once.
-- **FR-V-10** **Words for you** (V11) shows up to 5 words on the home screen, chosen without AI: words in the learner's current band or the one above, not known (FR-V-5) and not in any of their decks, most common first. The list stays the same for the rest of the study day and changes the next day. Before a check or a hand-set level, it shows an invitation to take the check instead.
+- **FR-V-10** **Words for you** (V11) shows up to 5 words on the home screen, chosen without AI: words in the learner's current band or the one above, not known (FR-V-5) and not in any of their decks, most common first. The list stays the same for the rest of the study day, except that a word added or marked known is replaced by the next one, and changes the next day. Before a check or a hand-set level, it shows an invitation to take the check instead.
 
 ### 8.3 AI tutor
 - **FR-AI-1** Answers stream token by token, and the first text appears within 2 seconds (p95).
