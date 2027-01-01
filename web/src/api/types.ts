@@ -231,3 +231,54 @@ export interface ExerciseContent {
   tokens?: string[]
   answer: string
 }
+
+/** How long the learner has studied, from the check's first screen (SYSTEM_DESIGN §9.3). */
+export type SelfReport = 'never' | 'lt_6m' | '6_12m' | '1_2y' | 'gt_2y'
+
+/**
+ * The vocabulary check (SYSTEM_DESIGN §9.8). Every endpoint returns this
+ * view, so the client only renders `step`.
+ */
+export interface PlacementView {
+  session: {
+    id: string
+    status: 'in_progress' | 'completed' | 'abandoned'
+    word_cap: number // 30, or 60 after sharpen
+    screens_total: number // word_cap / 5: the counter's "of N"
+    words_shown: number
+  }
+  step: PlacementStep
+}
+
+export type PlacementStep =
+  | { kind: 'screen'; screen: PlacementScreen }
+  | { kind: 'question'; question: PlacementQuestion }
+  | { kind: 'result'; result: PlacementResult }
+
+/** Five words from one band. Nothing here says which are made up. */
+export interface PlacementScreen {
+  n: number // 1-based
+  band: number // 1–7 (7 = HSK 7–9)
+  words: { slot: number; text: string }[]
+}
+
+/** A meaning question. Nothing here says which option is right. */
+export interface PlacementQuestion {
+  seq: number
+  text: string
+  options: string[]
+}
+
+export type PlacementApply = 'mark_known' | 'verify_later'
+
+export interface PlacementResult {
+  level: number // one decimal, e.g. 2.6
+  rough: boolean // fewer than 15 words answered
+  vocab_estimate: number
+  bands: { band: number; known: number; tested: boolean }[] // 7 rows, known 0–1
+  known_words: number
+  /** The made-up words, revealed once the check is over. */
+  decoys: { shown: string[]; tapped: string[] }
+  can_sharpen: boolean
+  applied: PlacementApply | null
+}

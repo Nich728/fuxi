@@ -8,12 +8,15 @@ import type {
   Knowledge,
   Me,
   Note,
+  PlacementApply,
+  PlacementView,
   Profile,
   PushReminder,
   Queue,
   Rating,
   ReviewResult,
   SearchResult,
+  SelfReport,
   Suggestions,
   Summary,
 } from './types'
@@ -160,4 +163,18 @@ export const api = {
     }),
   deletePushSubscription: (id: string) => request<void>('DELETE', `/push/subscriptions/${id}`),
   testPush: (id: string) => request<void>('POST', `/push/subscriptions/${id}/test`),
+
+  /** The vocabulary check (SYSTEM_DESIGN §9.8). The id is client-made, so a retried start is one session. */
+  startPlacement: (id: string, selfReport: SelfReport) =>
+    request<PlacementView>('POST', '/placement/sessions', { id, self_report: selfReport }),
+  placement: (id: string) => get<PlacementView>(`/placement/sessions/${id}`),
+  submitScreen: (id: string, n: number, tapped: number[]) =>
+    request<PlacementView>('POST', `/placement/sessions/${id}/screens/${n}`, { tapped }),
+  /** null is "Not sure", which counts as wrong. */
+  answerQuestion: (id: string, seq: number, choice: number | null) =>
+    request<PlacementView>('POST', `/placement/sessions/${id}/questions/${seq}`, { choice }),
+  finishPlacement: (id: string) => request<PlacementView>('POST', `/placement/sessions/${id}/finish`),
+  sharpenPlacement: (id: string) => request<PlacementView>('POST', `/placement/sessions/${id}/sharpen`),
+  applyPlacement: (id: string, mode: PlacementApply) =>
+    request<PlacementView>('POST', `/placement/sessions/${id}/apply`, { mode }),
 }

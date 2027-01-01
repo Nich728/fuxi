@@ -164,44 +164,74 @@ func (s *Service) store(ctx context.Context, userID uuid.UUID, p prior, source s
 	return toProfile(row)
 }
 
+// What a word's evidence says, for the recompute.
+const (
+	evidenceNone    = iota // a card still being learned: says nothing either way
+	evidenceUnknown        // last rated Again, or an unknown row
+	evidenceKnown
+)
+
+// cardEvidence is what one reviewed card says about its band (SYSTEM_DESIGN
+// §9.7): known once stable, unknown when its last rating was Again, and
+// nothing while it's still being learned. A young card isn't a sign the word
+// is unknown; counting it as one sank every band under a few new cards.
+func cardEvidence(c CardEvidence) int {
+	switch {
+	case c.known():
+		return evidenceKnown
+	case c.LastRating == 1:
+		return evidenceUnknown
+	default:
+		return evidenceNone
+	}
+}
+
 // evidence counts, per band, the words with direct evidence (card states,
 // "I already know this" and review rows) and how many of them are known.
 func (s *Service) evidence(ctx context.Context, userID uuid.UUID) (known, seen [Bands]int, err error) {
-	status := map[int64]bool{}
+	status := map[int64]int{}
 	cards, err := s.cards.RecognitionEvidence(ctx, userID, nil)
 	if err != nil {
 		return known, seen, fmt.Errorf("card evidence: %w", err)
 	}
 	for _, c := range cards {
-		status[c.EntryID] = status[c.EntryID] || c.known()
+		if e, ok := status[c.EntryID]; !ok || cardEvidence(c) > e {
+			status[c.EntryID] = cardEvidence(c)
+		}
 	}
 	rows, err := s.q.ListEvidenceRows(ctx, userID)
 	if err != nil {
 		return known, seen, fmt.Errorf("list evidence: %w", err)
 	}
 	for _, r := range rows {
-		if _, ok := status[r.EntryID]; !ok { // a card beats a row (SYSTEM_DESIGN §9.6)
-			status[r.EntryID] = r.Status == Known
+		if _, ok := status[r.EntryID]; ok { // a card beats a row (SYSTEM_DESIGN §9.6)
+			continue
+		}
+		status[r.EntryID] = evidenceUnknown
+		if r.Status == Known {
+			status[r.EntryID] = evidenceKnown
 		}
 	}
-	if len(status) == 0 {
-		return known, seen, nil
-	}
 	ids := make([]int64, 0, len(status))
-	for id := range status {
-		ids = append(ids, id)
+	for id, e := range status {
+		if e != evidenceNone {
+			ids = append(ids, id)
+		}
+	}
+	if len(ids) == 0 {
+		return known, seen, nil
 	}
 	bands, err := s.bands.EntryBands(ctx, ids)
 	if err != nil {
 		return known, seen, fmt.Errorf("entry bands: %w", err)
 	}
-	for id, k := range status {
+	for _, id := range ids {
 		b, ok := bands[id]
 		if !ok || b < 1 || b > Bands {
 			continue
 		}
 		seen[b-1]++
-		if k {
+		if status[id] == evidenceKnown {
 			known[b-1]++
 		}
 	}

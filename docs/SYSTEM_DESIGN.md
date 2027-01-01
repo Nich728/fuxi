@@ -841,7 +841,7 @@ The check is a starting estimate. These rules correct it, in both directions, as
 
   `k_b = (n_b × observed_b + w_b × placement_b) / (n_b + w_b)`
 
-  Here `n_b` is the number of band-*b* words with direct evidence since the check (card states, manual `word_knowledge` rows), `observed_b` is the share of those known, and `w_b` is the prior weight. A short check therefore carries less weight than a sharpened one. A level set by hand (§9.8) is a prior too: 0.9 for every band up to it and 0 above, worth 10 words per band. The job runs once a day per user with a level: the worker enqueues `learner.recompute` hourly with a per-user, per-day dedupe key.
+  Here `n_b` is the number of band-*b* words with direct evidence since the check (card states, manual `word_knowledge` rows), `observed_b` is the share of those known, and `w_b` is the prior weight. A reviewed card is evidence only once it says something: known when it's stable (§9.6), unknown when its last rating was Again. A card still being learned counts for neither side, since a few young cards would otherwise sink the band and, through smoothing, every band above it. A short check therefore carries less weight than a sharpened one. A level set by hand (§9.8) is a prior too: 0.9 for every band up to it and 0 above, worth 10 words per band. The job runs once a day per user with a level: the worker enqueues `learner.recompute` hourly with a per-user, per-day dedupe key.
 
 ### 9.8 API
 | Endpoint | Purpose |
@@ -860,6 +860,8 @@ The check is a starting estimate. These rules correct it, in both directions, as
 | `GET /v1/learner/suggestions` | Words for you on the home screen (§9.10) |
 
 A screen sent to the client contains only slot numbers and the text to show; a meaning question contains only its text and four options. Neither reveals whether an item is a pseudo-word, or which option is correct. The server keeps the key.
+
+Once a check is finished, the result reveals which made-up words were shown and which were tapped (`decoys.shown`, `decoys.tapped`), so the learner sees when they fell for one.
 
 ### 9.9 Testing with simulated learners
 A Go test runs the real procedure against synthetic learners:
