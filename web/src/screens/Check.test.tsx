@@ -166,6 +166,26 @@ describe('CheckScreen', () => {
     })
   })
 
+  it("sends the open screen's taps before Finish now", async () => {
+    sessionStorage.setItem('fuxi.check', ID)
+    const { calls } = fakeApi({
+      'GET /placement/sessions/:id': () => view(screenStep(2), 5),
+      'POST /placement/sessions/:id/screens/2': () => view(questionStep, 10),
+      'POST /placement/sessions/:id/finish': () => view(result(), 10),
+    })
+    const posts = () => calls.filter((c) => c.method === 'POST')
+    const user = userEvent.setup()
+    renderAt('/check', <CheckScreen />)
+    await user.click(await screen.findByRole('button', { name: '谢谢' }))
+    await user.click(screen.getByRole('button', { name: 'Finish now' }))
+    expect(await screen.findByText('Your level')).toBeInTheDocument()
+    expect(posts().map((c) => c.path)).toEqual([
+      `/placement/sessions/${ID}/screens/2`,
+      `/placement/sessions/${ID}/finish`,
+    ])
+    expect(posts()[0].body).toEqual({ tapped: [1] })
+  })
+
   it.each([
     {
       name: 'names the made-up words that were tapped',

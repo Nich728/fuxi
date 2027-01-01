@@ -187,7 +187,13 @@ export function CheckScreen() {
           screen={step.screen}
           busy={busy}
           onNext={(tapped) => act(() => api.submitScreen(id, n, tapped))}
-          onFinish={() => act(() => api.finishPlacement(id))}
+          onFinish={(tapped) =>
+            act(async () => {
+              // Taps on the open screen still count: send them before finishing.
+              if (tapped.length > 0) await api.submitScreen(id, n, tapped)
+              return api.finishPlacement(id)
+            })
+          }
         />
       </main>
     )
@@ -295,7 +301,7 @@ function Grid({
   screen: PlacementScreen
   busy: boolean
   onNext: (tapped: number[]) => void
-  onFinish: () => void
+  onFinish: (tapped: number[]) => void
 }) {
   const [tapped, setTapped] = useState<ReadonlySet<number>>(new Set())
   const toggle = (slot: number) =>
@@ -334,7 +340,9 @@ function Grid({
           Next
           <ArrowIcon />
         </button>
-        <button className="btn btn-quiet btn-block" disabled={busy} onClick={onFinish}>
+        <button className="btn btn-quiet btn-block" disabled={busy}
+          onClick={() => onFinish([...tapped].sort((a, b) => a - b))}
+        >
           Finish now
         </button>
       </div>
