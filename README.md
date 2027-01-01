@@ -17,7 +17,7 @@ Fuxi is also a backend portfolio project: a deterministic scheduling engine, an 
 | M2 Study core | ✅ | Sign-in via Cloudflare Access, decks, notes, cards, FSRS reviews, due queue, CSV import |
 | M3 Daily-usable client | ✅ | Installable PWA: review, search, decks, "I already know this"; deployed behind Cloudflare Access ([guide](docs/DEPLOY.md)) |
 | M3.5 Practice | ✅ | Decks from an HSK level, daily review reminders, exercises checked by the app: typed answers, tones, cloze, sentence order, unlocked as a word matures ([ADR-0019](docs/adr/0019-suggested-ratings-for-exercises.md)) |
-| M4 Vocabulary check + AI tutor | | Includes AI-checked translation and "use it" exercises |
+| M4 Vocabulary check + AI tutor | In progress | Done: the vocabulary check, learner level and words for you. Next: the AI tutor, with AI-checked translation and "use it" exercises |
 | M5 Offline sync | | |
 | M6 Insight · M7 Production polish | | |
 

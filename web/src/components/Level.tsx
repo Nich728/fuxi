@@ -1,7 +1,7 @@
 import { Link } from 'wouter'
-import type { BandEstimate } from '../api/types'
 import { hskLabel } from '../lib/format'
-import { CHECK_HREF } from '../lib/level'
+import { CHECK_HREF, edgeBand } from '../lib/level'
+import { clamp01 } from '../lib/placement'
 import './level.css'
 
 /**
@@ -20,26 +20,28 @@ export function LevelInvite() {
 }
 
 /**
- * One bar per band, as on the check's result (system.md): the edge band,
- * where the level sits, in ink; bands above it step back.
+ * One bar per band, on the check's result and on Progress (system.md): the
+ * edge band, where the learner is working now, in ink; bands above it step back.
  */
-export function BandBars({ bands, level }: { bands: BandEstimate[]; level: number }) {
-  const edge = Math.min(7, Math.max(1, Math.ceil(level)))
+export function BandBars({ bands, level }: { bands: { band: number; known: number }[]; level: number }) {
+  const edge = edgeBand(level)
   return (
-    <ol className="band-bars">
-      {bands.map((b, i) => {
-        const pct = Math.round(Math.min(1, Math.max(0, b.estimate)) * 100)
-        const where = b.band === edge ? 'is-edge' : b.band > edge ? 'is-above' : undefined
-        return (
-          <li key={b.band} className={where}>
-            <span className="band-name">{hskLabel(b.band)}</span>
-            <span className="band-bar" aria-hidden="true">
-              <span style={{ transform: `scaleX(${pct / 100})`, animationDelay: `${i * 50}ms` }} />
-            </span>
-            <span className="band-pct num">{pct}%</span>
-          </li>
-        )
-      })}
+    <ol className="band-bars" aria-label="Words known per band">
+      {[...bands]
+        .sort((a, b) => a.band - b.band)
+        .map((b, i) => {
+          const known = clamp01(b.known)
+          const where = b.band === edge ? 'is-edge' : b.band > edge ? 'is-above' : undefined
+          return (
+            <li key={b.band} className={where}>
+              <span className="band-name">{hskLabel(b.band)}</span>
+              <span className="band-bar" aria-hidden="true">
+                <span style={{ transform: `scaleX(${known})`, animationDelay: `${i * 50}ms` }} />
+              </span>
+              <span className="band-pct num">{Math.round(known * 100)}%</span>
+            </li>
+          )
+        })}
     </ol>
   )
 }

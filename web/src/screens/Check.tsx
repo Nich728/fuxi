@@ -5,9 +5,10 @@ import { uuidv7 } from '../api/ids'
 import type { PlacementQuestion, PlacementResult, PlacementScreen, PlacementView, SelfReport } from '../api/types'
 import { useApp } from '../app/state'
 import { ArrowIcon, CloseIcon } from '../components/Icons'
+import { BandBars } from '../components/Level'
 import { ErrorState, Loading, Roll } from '../components/ui'
 import { hskLabel, plural } from '../lib/format'
-import { clamp01, summary } from '../lib/placement'
+import { summary } from '../lib/placement'
 import './check.css'
 
 const SELF_REPORTS: { value: SelfReport; label: string }[] = [
@@ -385,9 +386,6 @@ function Question({
 }
 
 function Result({ result, busy, onDone }: { result: PlacementResult; busy: boolean; onDone: () => void }) {
-  const bands = [...result.bands].sort((a, b) => a.band - b.band)
-  // The edge: the band just past the highest one known well (SYSTEM_DESIGN §9.4).
-  const edge = Math.min(7, Math.floor(result.level) + 1)
   const decoys = decoyNote(result.decoys)
   return (
     <section className="check-body">
@@ -396,20 +394,7 @@ function Result({ result, busy, onDone }: { result: PlacementResult; busy: boole
         <span className="display check-level-number num">{result.level.toFixed(1)}</span>
         <p className="serif check-summary">{summary(result)}</p>
       </div>
-      <ul className="check-bands" aria-label="Words known per band">
-        {bands.map((b) => (
-          <li
-            key={b.band}
-            className={`check-band-row${b.band === edge ? ' is-edge' : ''}${b.band > edge ? ' is-above' : ''}`}
-          >
-            <span className="check-band-label">{hskLabel(b.band)}</span>
-            <span className="check-band-track" aria-hidden="true">
-              <span className="check-band-fill" style={{ transform: `scaleX(${clamp01(b.known)})` }} />
-            </span>
-            <span className="visually-hidden">{Math.round(clamp01(b.known) * 100)}% known</span>
-          </li>
-        ))}
-      </ul>
+      <BandBars bands={result.bands} level={result.level} />
       {decoys && <p className="serif check-note">{decoys}</p>}
       {result.known_words > 0 && (
         <p className="serif check-note">The {plural(result.known_words, 'word')} you knew will be marked as known</p>

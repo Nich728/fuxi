@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { Profile } from '../api/types'
 import { fakeApi, renderAt } from '../test/fakeApi'
-import { movedLine } from '../lib/level'
+import { edgeBand, movedLine } from '../lib/level'
 import { ProgressScreen } from './Progress'
 
 const summary = { day_start: '', day_end: '', today: '2026-12-05', due_count: 0, new_count: 0, decks: [], days: [] }
@@ -22,6 +22,15 @@ afterEach(() => vi.unstubAllGlobals())
 
 const levelSection = async () => within((await screen.findByRole('heading', { name: 'Level' })).closest('section')!)
 
+describe('edgeBand', () => {
+  it.each([
+    [0.3, 1],
+    [2.6, 3],
+    [3, 4], // HSK 3 is done: HSK 4 is next
+    [7, 7],
+  ])('%s is working on band %s', (level, band) => expect(edgeBand(level)).toBe(band))
+})
+
 describe('Level on Progress (SYSTEM_DESIGN §9.7)', () => {
   it('shows the level, its words, how reviews moved it and the bands', async () => {
     fakeApi({ 'GET /study/summary': () => summary, 'GET /learner/profile': () => ({ profile }) })
@@ -32,6 +41,7 @@ describe('Level on Progress (SYSTEM_DESIGN §9.7)', () => {
     expect(s.getByText('Your reviews have moved it up from 2.4 since your check.')).toBeInTheDocument()
     expect(s.getAllByRole('listitem')).toHaveLength(7)
     expect(s.getByText('60%')).toBeInTheDocument()
+    expect(s.getByText('HSK 3').closest('li')).toHaveClass('is-edge')
     expect(s.getByRole('link', { name: 'Retake the check' })).toHaveAttribute('href', '/check')
   })
 

@@ -8,6 +8,14 @@ export function levelText(level: number): string {
   return level.toFixed(1)
 }
 
+/**
+ * The edge: the band just past the highest one known well, where the learner
+ * is working now (SYSTEM_DESIGN §9.4). At 3.0 that's HSK 4, as at 3.6.
+ */
+export function edgeBand(level: number): number {
+  return Math.min(7, Math.floor(level) + 1)
+}
+
 /** How reviews have moved the level since the check or the hand-set level. */
 export function movedLine(p: Profile): string {
   const from = p.prior_source === 'placement' ? 'your check' : 'you set it by hand'
