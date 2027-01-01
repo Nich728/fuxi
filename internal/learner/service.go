@@ -1,7 +1,7 @@
 // Package learner owns what each user knows about individual words and
 // their level (SYSTEM_DESIGN §4.6, §9): "I already know this" (PRD V7),
 // Knowledge() (§9.6), and the learner profile with its nightly recompute
-// (§9.7). The vocabulary check itself arrives next in M4.
+// (§9.7), and the vocabulary check (§9.3, §9.4).
 package learner
 
 import (
@@ -67,6 +67,7 @@ type Service struct {
 	hlc   *hlc.Clock
 	cards Cards
 	bands DictBands
+	words *wordCache // the vocabulary check's words (UseWords)
 }
 
 // NewService returns a Service.

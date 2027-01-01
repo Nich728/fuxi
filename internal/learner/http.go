@@ -32,6 +32,13 @@ func (h *Handler) Routes(r chi.Router) {
 	r.Delete("/knowledge/{id}", h.unmark)
 	r.Get("/learner/profile", h.profile)
 	r.Put("/learner/profile/level", h.setLevel)
+	r.Post("/placement/sessions", h.startCheck)
+	r.Get("/placement/sessions/{id}", h.check)
+	r.Post("/placement/sessions/{id}/screens/{n}", h.submitScreen)
+	r.Post("/placement/sessions/{id}/questions/{seq}", h.answerQuestion)
+	r.Post("/placement/sessions/{id}/finish", h.finishCheck)
+	r.Post("/placement/sessions/{id}/sharpen", h.sharpenCheck)
+	r.Post("/placement/sessions/{id}/apply", h.applyCheck)
 }
 
 // profile: GET /learner/profile → {"profile": {...}}, or {"profile": null}
@@ -138,6 +145,8 @@ func (h *Handler) fail(w http.ResponseWriter, r *http.Request, err error) {
 	switch {
 	case errors.Is(err, ErrNotFound):
 		httpx.WriteProblem(w, http.StatusNotFound, "not found")
+	case errors.Is(err, ErrConflict):
+		httpx.WriteProblem(w, http.StatusConflict, err.Error())
 	case errors.Is(err, ErrInvalid):
 		httpx.WriteProblem(w, http.StatusUnprocessableEntity, err.Error())
 	default:

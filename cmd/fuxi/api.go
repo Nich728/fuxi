@@ -111,6 +111,7 @@ func newRouter(d routerDeps) http.Handler {
 	studySvc := study.NewService(pool, clk, studyDictionary{dictSvc}, ids, scheduling.NewStore(pool))
 	learnerSvc := learner.NewService(pool, clk, learnerCards{studySvc}, dictSvc)
 	studySvc.UseKnownWords(learnerSvc)
+	learnerSvc.UseWords(learnerWords{dictSvc})
 	remindersSvc := newReminders(pool, clk, ids, studySvc, d.push, d.sender)
 
 	r := chi.NewRouter()

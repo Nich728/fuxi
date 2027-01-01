@@ -270,7 +270,8 @@ func (s *Service) Tick(ctx context.Context) (int, error) {
 }
 
 // RunScheduler calls Tick every hour until ctx is cancelled, so each level
-// is re-scored once a day (SYSTEM_DESIGN §9.7).
+// is re-scored once a day (SYSTEM_DESIGN §9.7). The same hourly tick closes
+// checks left idle for a day (placement.abandon, §11).
 func (s *Service) RunScheduler(ctx context.Context, log *slog.Logger) {
 	t := time.NewTicker(time.Hour)
 	defer t.Stop()
@@ -278,6 +279,7 @@ func (s *Service) RunScheduler(ctx context.Context, log *slog.Logger) {
 		if _, err := s.Tick(ctx); err != nil && ctx.Err() == nil {
 			log.Error("learner tick", "err", err)
 		}
+		s.runAbandon(ctx, log)
 		select {
 		case <-ctx.Done():
 			return
